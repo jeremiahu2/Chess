@@ -14,6 +14,9 @@ import service.GameService;
 import service.UserService;
 import service.GameLookupService;
 import websocket.commands.*;
+import chess.ChessGame;
+import websocket.messages.*;
+import chess.ChessMove;
 
 @ServerEndpoint("/ws")
 public class WebSocketHandler {
@@ -55,4 +58,55 @@ public class WebSocketHandler {
             entry.getValue().remove(session);
         }
     }
+
+    private void handleConnect(Session session, UserGameCommand cmd) throws IOException {
+        UserData user = new UserData("Player" + session.getId(), "dummy", "dummy@example.com");
+        GameData game = sessionGames.get(session);
+        if (game == null) {
+            game = gameLookupService.getGame(cmd.getGameID());
+            if (game == null) {
+                game = new GameData(cmd.getGameID(), null, null, "Game" + cmd.getGameID(), new ChessGame());
+            }
+        }
+        String assignedColor = "WHITE";
+        if (game.whiteUsername() == null) {
+            game = new GameData(game.gameID(), user.username(), game.blackUsername(), game.gameName(), game.game());
+        } else if (game.blackUsername() == null) {
+            game = new GameData(game.gameID(), game.whiteUsername(), user.username(), game.gameName(), game.game());
+            assignedColor = "BLACK";
+        }
+        sessionUsers.put(session, user);
+        sessionGames.put(session, game);
+        gameSessions.computeifAbsent(cmd.getGameID(), k -> new ConcurrentHashMap<>())
+                .put(session, new WebSocketSessionWrapper(session, user, assignedColor));
+        sendLoadGame(session, game);broadcastNotification(cmd.getGameID(), session, use.username() + " joined the game as " + assignedColor);
+    }
+
+    private void handleMakeMove(Session session, MakeMoveCommand cmd) throws IOException {
+        GameData game = sessionGames.get(session);
+        if (game == null || game.game() == null) {
+            sendError(session, "Invalid game");
+            return;
+        }
+        try {
+            ChessMove move = cmd.getMove();
+            game.game().makeMove(move);
+            WebSocketSessionWrapper wrapper = gameSessions.get(cmd.getGameID()).get(session);
+            ChessGame.TeamColor teamColor = wrapper.color.equals("WHITE")
+                    ? ChessGame.TeamColor.WHITE
+                    : ChessGame.TeamColor.BLACK;
+            String msgText = wrapper.user.username() + " made a move: " + move;
+            if (game.game().isInCheck(teamColor)) {
+                msgText += " (check!)";
+            }
+            if (game.game().isInCheckmate(teamColor)) {
+                msgText += " (checkmate!)";
+            }
+            broadcastLoadGame(cmd.getGameID(), game);
+            broadcastNotification(cmd.getGameID(), null, msgText);
+        } catch (Exception e) {
+            sendError(session, "Illegal move: " + e.getMessage());
+        }
+    }
+
 }

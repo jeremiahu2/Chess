@@ -9,7 +9,6 @@ import java.io.IOException;
 import model.UserData;
 import model.GameData;
 import dataaccess.DataAccess;
-import dataaccess.InMemoryDataAccess;
 import dataaccess.DatabaseDataAccess;
 import service.GameService;
 import service.UserService;
@@ -25,7 +24,7 @@ public class WebSocketHandler {
     private static final Map<Integer, Map<Session, WebSocketSessionWrapper>> gameSessions = new ConcurrentHashMap<>();
     private static final Map<Session, UserData> sessionUsers = new ConcurrentHashMap<>();
     private static final Map<Session, GameData> sessionGames = new ConcurrentHashMap<>();
-    private static final DataAccess dao = new InMemoryDataAccess();
+    private static final DataAccess dao = new DatabaseDataAccess();
     private static final UserService userService = new UserService(dao);
     private static final GameService gameService = new GameService(dao);
     private static final GameLookupService gameLookupService = new GameLookupService(dao);
@@ -165,13 +164,37 @@ public class WebSocketHandler {
     }
 
     private void handleResign(Session session, UserGameCommand cmd) {
-        GameData game = sessionGames.get(session);
-        if (game != null) {
-            broadcastNotification(cmd.getGameID(), null, sessionUsers.get(session).username() + " resigned.");
-            removeSession(cmd.getGameID(), session);
+        GameData oldGame = sessionGames.get(session);
+        if (oldGame == null) {
+            sendError(session, "Invalid game");
+            return;
         }
-        sessionUsers.remove(session);
-        sessionGames.remove(session);
+        UserData user = sessionUsers.get(session);
+        if (user == null) {
+            sendError(session, "Unknown user");
+            return;
+        }
+        String white = oldGame.whiteUsername();
+        String black = oldGame.blackUsername();
+        String username = user.username();
+        if (!username.equals(white) && !username.equals(black)) {
+            sendError(session, "Only players can resign");
+            return;
+        }
+        GameData newGame;
+        if (username.equals(white)) {
+            newGame = new GameData(oldGame.gameID(), null, black, oldGame.gameName(), oldGame.game());
+        } else {
+            newGame = new GameData(oldGame.gameID(), white, null, oldGame.gameName(), oldGame.game());
+        }
+        try {
+            dao.updateGame(newGame);
+        } catch (Exception e) {
+            sendError(session, "Failed to update game: " + e.getMessage());
+            return;
+        }
+        sessionGames.put(session, newGame);
+        broadcastNotification(newGame.gameID(), null, username + " resigned.");
     }
 
     private void removeSession(int gameID, Session session) {

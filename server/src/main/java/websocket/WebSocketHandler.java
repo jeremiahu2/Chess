@@ -154,29 +154,43 @@ public class WebSocketHandler {
     }
 
     private void handleLeave(Session session, UserGameCommand cmd) {
-        GameData game = sessionGames.get(session);
-        if (game != null) {
-            broadcastNotification(cmd.getGameID(), session, sessionUsers.get(session).username() + " left the game");
-            removeSession(cmd.getGameID(), session);
+        SessionInfo leavinfo = getSessionInfo(session);
+        if (leavinfo == null) return;
+        GameData oldGame = leavinfo.game();
+        UserData user = leavinfo.user();
+        String white = leavinfo.white();
+        String black = leavinfo.black();
+        String username = leavinfo.username();
+        boolean isPlayer = username.equals(white) || username.equals(black);
+        GameData newGame = oldGame;
+        if (username.equals(white)) {
+            newGame = new GameData(oldGame.gameID(), null, black, oldGame.gameName(), oldGame.game());
+        } else if (username.equals(black)) {
+            newGame = new GameData(oldGame.gameID(), white, null, oldGame.gameName(), oldGame.game());
         }
-        sessionUsers.remove(session);
+        if (isPlayer) {
+            try {
+                dao.updateGame(newGame);
+            } catch (Exception e) {
+                sendError(session, "Failed to update game: " + e.getMessage());
+                return;
+            }
+        }
         sessionGames.remove(session);
+        sessionUsers.remove(session);
+        removeSession(newGame.gameID(), session);
+        String msg = isPlayer ? username + " left the game" : username + " left (observer)";
+        broadcastNotification(newGame.gameID(), session, msg);
     }
 
     private void handleResign(Session session, UserGameCommand cmd) {
-        GameData oldGame = sessionGames.get(session);
-        if (oldGame == null) {
-            sendError(session, "Invalid game");
-            return;
-        }
-        UserData user = sessionUsers.get(session);
-        if (user == null) {
-            sendError(session, "Unknown user");
-            return;
-        }
-        String white = oldGame.whiteUsername();
-        String black = oldGame.blackUsername();
-        String username = user.username();
+        SessionInfo resinfo = getSessionInfo(session);
+        if (resinfo == null) return;
+        GameData oldGame = resinfo.game();
+        UserData user = resinfo.user();
+        String white = resinfo.white();
+        String black = resinfo.black();
+        String username = resinfo.username();
         if (!username.equals(white) && !username.equals(black)) {
             sendError(session, "Only players can resign");
             return;
@@ -195,6 +209,22 @@ public class WebSocketHandler {
         }
         sessionGames.put(session, newGame);
         broadcastNotification(newGame.gameID(), null, username + " resigned.");
+    }
+
+    private record SessionInfo(GameData game, UserData user, String white, String black, String username) {}
+
+    private SessionInfo getSessionInfo(Session session) {
+        GameData oldGame = sessionGames.get(session);
+        if (oldGame == null) {
+            sendError(session, "Invalid game");
+            return null;
+        }
+        UserData user = sessionUsers.get(session);
+        if (user == null) {
+            sendError(session, "Unknown user");
+            return null;
+        }
+        return new SessionInfo(oldGame, user, oldGame.whiteUsername(), oldGame.blackUsername(), user.username());
     }
 
     private void removeSession(int gameID, Session session) {

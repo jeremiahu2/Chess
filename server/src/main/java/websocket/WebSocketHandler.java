@@ -77,9 +77,10 @@ public class WebSocketHandler {
         }
         sessionUsers.put(session, user);
         sessionGames.put(session, game);
-        gameSessions.computeifAbsent(cmd.getGameID(), k -> new ConcurrentHashMap<>())
+        gameSessions.computeIfAbsent(cmd.getGameID(), k -> new ConcurrentHashMap<>())
                 .put(session, new WebSocketSessionWrapper(session, user, assignedColor));
-        sendLoadGame(session, game);broadcastNotification(cmd.getGameID(), session, use.username() + " joined the game as " + assignedColor);
+        sendLoadGame(session, game);
+        broadcastNotification(cmd.getGameID(), session, user.username() + " joined the game as " + assignedColor);
     }
 
     private void handleMakeMove(Session session, MakeMoveCommand cmd) throws IOException {
@@ -144,11 +145,6 @@ public class WebSocketHandler {
         broadcast(gameID, msg);
     }
 
-    private void broadcastLoadGame(int gameID, GameData game) {
-        LoadGameMessage msg = new LoadGameMessage(game);
-        broadcast(gameID, msg);
-    }
-
     private void broadcastNotification(int gameID, Session excludeSession, String notification) {
         NotificationMessage msg = new NotificationMessage(notification);
         Map<Session, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
@@ -176,11 +172,11 @@ public class WebSocketHandler {
     }
 
     private void broadcast(int gameID, ServerMessage msg) {
-        Map<Session, WebSocketSessionWrapper> session = gameSession.get(gameID);
-        if (sessions == null) {
+        Map<Session, WebSocketSessionWrapper> session = gameSessions.get(gameID);
+        if (session == null) {
             return;
         }
-        sessions.keySet().forEach(s -> sendMessage(s, msg));
+        session.keySet().forEach(s -> sendMessage(s, msg));
     }
 
     private static class WebSocketSessionWrapper {

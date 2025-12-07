@@ -59,26 +59,53 @@ public class WebSocketHandler {
     }
 
     private void handleConnect(Session session, UserGameCommand cmd) throws IOException {
-        UserData user = new UserData("Player" + session.getId(), "dummy", "dummy@example.com");
-        GameData game = sessionGames.get(session);
-        if (game == null) {
-            game = gameLookupService.getGame(cmd.getGameID());
-            if (game == null) {
-                game = new GameData(cmd.getGameID(), null, null, "Game" + cmd.getGameID(), new ChessGame());
+        try {
+            if (cmd == null || cmd.getAuthToken() == null || cmd.getAuthToken().isEmpty()) {
+                sendError(session, "error: missing auth token");
+                return;
             }
+            var authOpt = dao.getAuth(cmd.getAuthToken());
+            if (authOpt == null || authOpt.isEmpty()) {
+                sendError(session, "error: invalid auth token");
+                return;
+            }
+            String username = authOpt.get().username();
+            var userOpt = dao.getUser(username);
+            if (userOpt == null || userOpt.isEmpty()) {
+                sendError(session, "error: user not found");
+                return;
+            }
+            UserData user = userOpt.get();
+            if (cmd.getGameID() == null) {
+                sendError(session, "error: missing gameID");
+                return;
+            }
+            int gameId = cmd.getGameID();
+            GameData game = gameLookupService.getGame(gameId);
+            if (game == null) {
+                sendError(session, "error: game not found");
+                return;
+            }
+            String role = "OBSERVER";
+            if (username.equals(game.whiteUsername())) {
+                role = "WHITE";
+            } else if (username.equals(game.blackUsername())) {
+                role = "BLACK";
+            }
+            sessionUsers.put(session, user);
+            sessionGames.put(session, game);
+            gameSessions
+                    .computeIfAbsent(gameId, k -> new ConcurrentHashMap<>())
+                    .put(session, new WebSocketSessionWrapper(session, user, role));
+            sendLoadGame(session, game);
+            broadcastNotification(
+                    gameId,
+                    session,
+                    user.username() + " connected as " + (role.equals("OBSERVER") ? "observer" : role.toLowerCase())
+            );
+        } catch (Exception e) {
+            sendError(session, "error: " + e.getMessage());
         }
-        String assignedColor = "WHITE";
-        if (game.whiteUsername() == null) {
-            game = new GameData(game.gameID(), user.username(), game.blackUsername(), game.gameName(), game.game());
-        } else if (game.blackUsername() == null) {
-            game = new GameData(game.gameID(), game.whiteUsername(), user.username(), game.gameName(), game.game());
-            assignedColor = "BLACK";
-        }
-        sessionUsers.put(session, user);
-        sessionGames.put(session, game);
-        gameSessions.computeIfAbsent(cmd.getGameID(), k -> new ConcurrentHashMap<>()).put(session, new WebSocketSessionWrapper(session, user, assignedColor));
-        sendLoadGame(session, game);
-        broadcastNotification(cmd.getGameID(), session, user.username() + " joined the game as " + assignedColor);
     }
 
     private void handleMakeMove(Session session, MakeMoveCommand cmd) throws IOException {

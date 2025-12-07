@@ -176,12 +176,22 @@ public class WebSocketHandler {
     }
 
     private void broadcast(int gameID, ServerMessage msg) {
-        Map<Session, WebsocketSessionWrapper> session = gameSession.get(gameID);
+        Map<Session, WebSocketSessionWrapper> session = gameSession.get(gameID);
         if (sessions == null) {
             return;
         }
         sessions.keySet().forEach(s -> sendMessage(s, msg));
     }
 
+    private static class WebSocketSessionWrapper {
+        final Session session;
+        final UserData user;
+        final String color;
 
+        WebSocketSessionWrapper(Session session, UserData user, String color) {
+            this.session = session;
+            this.user = user;
+            this.color = color;
+        }
+    }
 }

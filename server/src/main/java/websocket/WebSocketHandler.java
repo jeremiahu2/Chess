@@ -13,6 +13,7 @@ import dataaccess.InMemoryDataAccess;
 import service.GameService;
 import service.UserService;
 import service.GameLookupService;
+import websocket.commands.*;
 
 @ServerEndpoint("/ws")
 public class WebSocketHandler {
@@ -24,4 +25,34 @@ public class WebSocketHandler {
     private static final UserService userService = new UserService(dao);
     private static final GameService gameService = new GameService(dao);
     private static final GameLookupService gameLookupService = new GameLookupService(dao);
+
+    @OnOpen
+    public void onOpen(Session session) {
+        //
+    }
+
+    @OnMessage
+    public void onMessage(Session session, String messageJson) {
+        UserGameCommand baseCmd = gson.fromJson(messageJson, UserGameCommand.class);
+        try {
+            switch (baseCmd.getCommandType()) {
+                case CONNECT -> handleConnect(session, baseCmd);
+                case MAKE_MOVE -> handleMakeMove(session, gson.fromJson(messageJson, MakeMoveCommand.class));
+                case LEAVE -> handleLeave(session, baseCmd);
+                case RESIGN -> handleResign(session, baseCmd);
+                default -> sendError(session, "Unknown command type");
+            }
+        } catch (Exception e) {
+            sendError(session, "Error processing command: " + e.getMessage());
+        }
+    }
+
+    @OnClose
+    public void onClose(Session session) {
+        sessionUsers.remove(session);
+        sessionGames.remove(session);
+        for (var entry : gameSessions.entrySet()) {
+            entry.getValue().remove(session);
+        }
+    }
 }

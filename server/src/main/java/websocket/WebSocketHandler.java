@@ -149,5 +149,39 @@ public class WebSocketHandler {
         broadcast(gameID, msg);
     }
 
+    private void broadcastNotification(int gameID, Session excludeSession, String notification) {
+        NotificationMessage msg = new NotificationMessage(notification);
+        Map<Session, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        if (sessions == null) {
+            return;
+        }
+        for (Session s : sessions.keySet()) {
+            if (!s.equals(excludeSession)) {
+                sendMessage(s, msg);
+            }
+        }
+    }
+
+    private void sendError(Session session, String error) {
+        ErrorMessage msg = new ErrorMessage(error);
+        sendMessage(session, msg);
+    }
+
+    private void sendMessage(Session session, ServerMessage msg) {
+        try {
+            session.getBasicRemote().sendText(gson.toJson(msg));
+        } catch (IOException e) {
+            System.err.println("Failed to send message to session " + session.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void broadcast(int gameID, ServerMessage msg) {
+        Map<Session, WebsocketSessionWrapper> session = gameSession.get(gameID);
+        if (sessions == null) {
+            return;
+        }
+        sessions.keySet().forEach(s -> sendMessage(s, msg));
+    }
+
 
 }

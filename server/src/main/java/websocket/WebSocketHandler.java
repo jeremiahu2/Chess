@@ -129,5 +129,25 @@ public class WebSocketHandler {
         sessionGames.remove(session);
     }
 
+    private void  removeSession(int gameID, Session session) {
+        Map<Session, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        if (sessions != null) sessions.remove(session);
+    }
+
+    private void sendLoadGame(Session session, GameData game) {
+        LoadGameMessage msg = new LoadGameMessage(game);
+        sendMessage(session, msg);
+    }
+
+    private void broadcastLoadGame(int gameID, GameData game) {
+        LoadGameMessage msg = new LoadGameMessage(game);
+        broadcast(gameID, msg);
+    }
+
+    private void broadcastLoadGame(int gameID, GameData game) {
+        LoadGameMessage msg = new LoadGameMessage(game);
+        broadcast(gameID, msg);
+    }
+
 
 }

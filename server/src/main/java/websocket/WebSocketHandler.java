@@ -10,6 +10,7 @@ import model.UserData;
 import model.GameData;
 import dataaccess.DataAccess;
 import dataaccess.InMemoryDataAccess;
+import dataaccess.DatabaseDataAccess;
 import service.GameService;
 import service.UserService;
 import service.GameLookupService;
@@ -111,30 +112,45 @@ public class WebSocketHandler {
     private void handleMakeMove(Session session, MakeMoveCommand cmd) throws IOException {
         GameData game = sessionGames.get(session);
         if (game == null || game.game() == null) {
-            sendError(session, "Invalid game");
+            sendError(session, "error: not in a game");
+            return;
+        }
+        WebSocketSessionWrapper wrapper =
+                gameSessions.get(cmd.getGameID()).get(session);
+        if (wrapper == null) {
+            sendError(session, "error: session not registered");
+            return;
+        }
+        if (wrapper.color.equals("OBSERVER")) {
+            sendError(session, "error: observers cannot make moves");
+            return;
+        }
+        ChessGame.TeamColor moverColor =
+                wrapper.color.equals("WHITE") ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK;
+        if (game.game().getTeamTurn() != moverColor) {
+            sendError(session, "error: not your turn");
+            return;
+        }
+        ChessMove move = cmd.getMove();
+        var valid = game.game().validMoves(move.getStartPosition());
+        if (valid == null || !valid.contains(move)) {
+            sendError(session, "error: invalid move");
             return;
         }
         try {
-            ChessMove move = cmd.getMove();
-            var valid = game.game().validMoves(move.getStartPosition());
-            if (valid == null || !valid.contains(move)) {
-                sendError(session, "Invalid move");
-                return;
-            }
             game.game().makeMove(move);
-            WebSocketSessionWrapper wrapper = gameSessions.get(cmd.getGameID()).get(session);
-            ChessGame.TeamColor teamColor = wrapper.color.equals("WHITE") ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK;
-            String msgText = wrapper.user.username() + " made a move: " + move;
-            if (game.game().isInCheck(teamColor)) {
-                msgText += " (check!)";
-            }
-            if (game.game().isInCheckmate(teamColor)) {
-                msgText += " (checkmate!)";
-            }
+            dao.updateGame(game);
+            ChessGame.TeamColor opponent =
+                    moverColor == ChessGame.TeamColor.WHITE
+                            ? ChessGame.TeamColor.BLACK
+                            : ChessGame.TeamColor.WHITE;
+            String msg = wrapper.user.username() + " made a move: " + move;
+            if (game.game().isInCheck(opponent)) msg += " (check!)";
+            if (game.game().isInCheckmate(opponent)) msg += " (checkmate!)";
             broadcastLoadGame(cmd.getGameID(), game);
-            broadcastNotification(cmd.getGameID(), null, msgText);
+            broadcastNotification(cmd.getGameID(), null, msg);
         } catch (Exception e) {
-            sendError(session, "Illegal move: " + e.getMessage());
+            sendError(session, "error: illegal move");
         }
     }
 

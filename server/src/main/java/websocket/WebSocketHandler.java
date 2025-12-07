@@ -31,7 +31,6 @@ public class WebSocketHandler {
 
     @OnOpen
     public void onOpen(Session session) {
-        //
     }
 
     @OnMessage
@@ -77,8 +76,7 @@ public class WebSocketHandler {
         }
         sessionUsers.put(session, user);
         sessionGames.put(session, game);
-        gameSessions.computeIfAbsent(cmd.getGameID(), k -> new ConcurrentHashMap<>())
-                .put(session, new WebSocketSessionWrapper(session, user, assignedColor));
+        gameSessions.computeIfAbsent(cmd.getGameID(), k -> new ConcurrentHashMap<>()).put(session, new WebSocketSessionWrapper(session, user, assignedColor));
         sendLoadGame(session, game);
         broadcastNotification(cmd.getGameID(), session, user.username() + " joined the game as " + assignedColor);
     }
@@ -91,11 +89,14 @@ public class WebSocketHandler {
         }
         try {
             ChessMove move = cmd.getMove();
+            var valid = game.game().validMoves(move.getStartPosition());
+            if (valid == null || !valid.contains(move)) {
+                sendError(session, "Invalid move");
+                return;
+            }
             game.game().makeMove(move);
             WebSocketSessionWrapper wrapper = gameSessions.get(cmd.getGameID()).get(session);
-            ChessGame.TeamColor teamColor = wrapper.color.equals("WHITE")
-                    ? ChessGame.TeamColor.WHITE
-                    : ChessGame.TeamColor.BLACK;
+            ChessGame.TeamColor teamColor = wrapper.color.equals("WHITE") ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK;
             String msgText = wrapper.user.username() + " made a move: " + move;
             if (game.game().isInCheck(teamColor)) {
                 msgText += " (check!)";
@@ -130,7 +131,7 @@ public class WebSocketHandler {
         sessionGames.remove(session);
     }
 
-    private void  removeSession(int gameID, Session session) {
+    private void removeSession(int gameID, Session session) {
         Map<Session, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
         if (sessions != null) sessions.remove(session);
     }

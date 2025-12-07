@@ -109,4 +109,25 @@ public class WebSocketHandler {
         }
     }
 
+    private void handleLeave(Session session, UserGameCommand cmd) {
+        GameData game = sessionGames.get(session);
+        if (game != null) {
+            broadcastNotification(cmd.getGameID(), session, sessionUsers.get(session).username() + " left the game");
+            removeSession(cmd.getGameID(), session);
+        }
+        sessionUsers.remove(session);
+        sessionGames.remove(session);
+    }
+
+    private void handleResign(Session session, UserGameCommand cmd) {
+        GameData game = sessionGames.get(session);
+        if (game != null) {
+            broadcastNotification(cmd.getGameID(), null, sessionUsers.get(session).username() + " resigned.");
+            removeSession(cmd.getGameID(), session);
+        }
+        sessionUsers.remove(session);
+        sessionGames.remove(session);
+    }
+
+
 }

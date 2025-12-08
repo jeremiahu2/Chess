@@ -185,32 +185,22 @@ public class WebSocketHandler {
                 user.username());
     }
 
-    private void removeSession(int gameID, Session session) {
-        Map<Session, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
-        if (sessions != null) sessions.remove(session);
+    private static void sendLoadGame(WsContext ctx, GameData game) {
+        ctx.send(gson.toJson(new LoadGameMessage(game)));
     }
 
-    private void sendLoadGame(Session session, GameData game) {
-        LoadGameMessage msg = new LoadGameMessage(game);
-        sendMessage(session, msg);
+    private static void broadcastLoadGame(int gameID, GameData game) {
+        broadcast(gameID, new LoadGameMessage(game));
     }
 
-    private void broadcastLoadGame(int gameID, GameData game) {
-        LoadGameMessage msg = new LoadGameMessage(game);
-        broadcast(gameID, msg);
-    }
-
-    private void broadcastNotification(int gameID, Session excludeSession, String notification) {
-        NotificationMessage msg = new NotificationMessage(notification);
-        Map<Session, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
-        if (sessions == null) {
-            return;
-        }
-        for (Session s : sessions.keySet()) {
-            if (!s.equals(excludeSession)) {
-                sendMessage(s, msg);
+    private static void broadcastNotification(int gameID, WsContext exclude, String text) {
+        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        if (sessions == null) return;
+        sessions.keySet().forEach(ctx -> {
+            if (!ctx.equals(exclude)) {
+                ctx.send(gson.toJson(new NotificationMessage(text)));
             }
-        }
+        });
     }
 
     private void sendError(Session session, String error) {

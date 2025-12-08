@@ -121,7 +121,7 @@ public class WebSocketHandler {
         }
         if (game.game().isInCheckmate(ChessGame.TeamColor.WHITE) ||
                 game.game().isInCheckmate(ChessGame.TeamColor.BLACK)) {
-            broadcastLoadGame(game.gameID(), game);
+            sendLoadGame(ctx, game);
             return;
         }
         WebSocketSessionWrapper wrapper =
@@ -164,7 +164,7 @@ public class WebSocketHandler {
         if (game.game().isInCheck(opponent)) msg += " (check)";
         if (game.game().isInCheckmate(opponent)) msg += " (checkmate)";
         broadcastLoadGame(game.gameID(), game);
-        broadcastNotification(game.gameID(), ctx, msg);
+        broadcastNotification(game.gameID(), null, msg);
     }
 
     private static void handleLeave(WsContext ctx) {
@@ -175,10 +175,9 @@ public class WebSocketHandler {
         Map<WsContext, WebSocketSessionWrapper> sessions =
                 gameSessions.get(info.game.gameID());
         if (sessions != null) sessions.remove(ctx);
-        broadcastNotification(info.game.gameID(), ctx,
+        broadcastNotification(info.game.gameID(), null,
                 info.username + " left the game");
     }
-
     private static void handleResign(WsContext ctx) {
         SessionInfo info = getSessionInfo(ctx);
         if (info == null) return;
@@ -187,8 +186,11 @@ public class WebSocketHandler {
             sendError(ctx, "error: observers cannot resign");
             return;
         }
-        broadcastNotification(info.game.gameID(), ctx,
-                info.username + " resigned");
+        broadcastNotification(
+                info.game.gameID(),
+                null,
+                info.username + " resigned"
+        );
     }
 
     private record SessionInfo(

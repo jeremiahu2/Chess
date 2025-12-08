@@ -1,61 +1,54 @@
 package websocket;
 
-import jakarta.websocket.server.ServerEndpoint;
 import com.google.gson.Gson;
-import jakarta.websocket.*;
+import io.javalin.Javalin;
+import io.javalin.websocket.WsContext;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.io.IOException;
 import model.UserData;
 import model.GameData;
 import dataaccess.DataAccess;
 import dataaccess.DatabaseDataAccess;
-import service.GameService;
-import service.UserService;
+import dataaccess.AuthTokenService;
 import service.GameLookupService;
 import websocket.commands.*;
-import chess.ChessGame;
 import websocket.messages.*;
+import chess.ChessGame;
 import chess.ChessMove;
 
-@ServerEndpoint("/ws")
 public class WebSocketHandler {
+
     private static final Gson gson = new Gson();
-    private static final Map<Integer, Map<Session, WebSocketSessionWrapper>> gameSessions = new ConcurrentHashMap<>();
-    private static final Map<Session, UserData> sessionUsers = new ConcurrentHashMap<>();
-    private static final Map<Session, GameData> sessionGames = new ConcurrentHashMap<>();
+    private static final Map<Integer, Map<WsContext, WebSocketSessionWrapper>> gameSessions = new ConcurrentHashMap<>();
+    private static final Map<WsContext, UserData> sessionUsers = new ConcurrentHashMap<>();
+    private static final Map<WsContext, GameData> sessionGames = new ConcurrentHashMap<>();
     private static final DataAccess dao = new DatabaseDataAccess();
-    private static final UserService userService = new UserService(dao);
-    private static final GameService gameService = new GameService(dao);
     private static final GameLookupService gameLookupService = new GameLookupService(dao);
+    private static final AuthTokenService authTokenService = new AuthTokenService(new dataaccess.AuthTokenDAO());
 
-    @OnOpen
-    public void onOpen(Session session) {
-    }
-
-    @OnMessage
-    public void onMessage(Session session, String messageJson) {
-        UserGameCommand baseCmd = gson.fromJson(messageJson, UserGameCommand.class);
-        try {
-            switch (baseCmd.getCommandType()) {
-                case CONNECT -> handleConnect(session, baseCmd);
-                case MAKE_MOVE -> handleMakeMove(session, gson.fromJson(messageJson, MakeMoveCommand.class));
-                case LEAVE -> handleLeave(session, baseCmd);
-                case RESIGN -> handleResign(session, baseCmd);
-                default -> sendError(session, "Unknown command type");
-            }
-        } catch (Exception e) {
-            sendError(session, "Error processing command: " + e.getMessage());
-        }
-    }
-
-    @OnClose
-    public void onClose(Session session) {
-        sessionUsers.remove(session);
-        sessionGames.remove(session);
-        for (var entry : gameSessions.entrySet()) {
-            entry.getValue().remove(session);
-        }
+    public static void register(Javalin app) {
+        app.ws("/ws", ws -> {
+            ws.onMessage(ctx -> {
+                UserGameCommand baseCmd = gson.fromJson(ctx.message(), UserGameCommand.class);
+                try {
+                    switch (baseCmd.getCommandType()) {
+                        case CONNECT -> handleConnect(ctx, baseCmd);
+                        case MAKE_MOVE -> handleMakeMove(ctx,
+                                gson.fromJson(ctx.message(), MakeMoveCommand.class));
+                        case LEAVE -> handleLeave(ctx);
+                        case RESIGN -> handleResign(ctx);
+                        default -> sendError(ctx, "error: unknown command");
+                    }
+                } catch (Exception e) {
+                    sendError(ctx, "error: " + e.getMessage());
+                }
+            });
+            ws.onClose(ctx -> {
+                sessionUsers.remove(ctx);
+                sessionGames.remove(ctx);
+                gameSessions.values().forEach(map -> map.remove(ctx));
+            });
+        });
     }
 
     private void handleConnect(Session session, UserGameCommand cmd) throws IOException {

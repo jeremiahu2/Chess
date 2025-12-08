@@ -101,10 +101,27 @@ public class WebSocketHandler {
     }
 
     private static void handleMakeMove(WsContext ctx, MakeMoveCommand cmd) {
+        String token = cmd.getAuthToken();
+        if (token == null) {
+            sendError(ctx, "error: invalid auth token");
+            return;
+        }
+        String username;
+        try {
+            username = authTokenService.validateToken(token);
+        } catch (Exception e) {
+            sendError(ctx, "error: invalid auth token");
+            return;
+        }
         UserData user = sessionUsers.get(ctx);
         GameData game = sessionGames.get(ctx);
-        if (user == null || game == null) {
-            sendError(ctx, "error: not in game");
+        if (user == null || game == null || !user.username().equals(username)) {
+            sendError(ctx, "error: invalid auth token");
+            return;
+        }
+        if (game.game().isInCheckmate(ChessGame.TeamColor.WHITE) ||
+                game.game().isInCheckmate(ChessGame.TeamColor.BLACK)) {
+            broadcastLoadGame(game.gameID(), game);
             return;
         }
         WebSocketSessionWrapper wrapper =

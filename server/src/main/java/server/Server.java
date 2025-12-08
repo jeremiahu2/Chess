@@ -9,6 +9,7 @@ import handlers.ClearHandler;
 import service.GameService;
 import service.UserService;
 import service.ClearService;
+import websocket.WebSocketHandler;
 import com.google.gson.Gson;
 
 public class Server {
@@ -58,6 +59,7 @@ public class Server {
             });
         }).start(desiredPort);
         registerEndpoints();
+        WebSocketHandler.register(javalin);
         return javalin.port();
     }
 

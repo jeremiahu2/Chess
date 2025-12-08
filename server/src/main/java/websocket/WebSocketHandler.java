@@ -215,12 +215,12 @@ public class WebSocketHandler {
     }
 
     private static class WebSocketSessionWrapper {
-        final Session session;
+        final WsContext ctx;
         final UserData user;
         final String color;
 
-        WebSocketSessionWrapper(Session session, UserData user, String color) {
-            this.session = session;
+        WebSocketSessionWrapper(WsContext ctx, UserData user, String color) {
+            this.ctx = ctx;
             this.user = user;
             this.color = color;
         }

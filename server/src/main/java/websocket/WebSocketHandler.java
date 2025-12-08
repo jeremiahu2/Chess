@@ -162,20 +162,27 @@ public class WebSocketHandler {
                 info.username + " resigned");
     }
 
-    private record SessionInfo(GameData game, UserData user, String white, String black, String username) {}
+    private record SessionInfo(
+            GameData game,
+            UserData user,
+            String white,
+            String black,
+            String username
+    ) {}
 
-    private SessionInfo getSessionInfo(Session session) {
-        GameData oldGame = sessionGames.get(session);
-        if (oldGame == null) {
-            sendError(session, "Invalid game");
+    private static SessionInfo getSessionInfo(WsContext ctx) {
+        GameData game = sessionGames.get(ctx);
+        UserData user = sessionUsers.get(ctx);
+        if (game == null || user == null) {
+            sendError(ctx, "error: invalid session");
             return null;
         }
-        UserData user = sessionUsers.get(session);
-        if (user == null) {
-            sendError(session, "Unknown user");
-            return null;
-        }
-        return new SessionInfo(oldGame, user, oldGame.whiteUsername(), oldGame.blackUsername(), user.username());
+        return new SessionInfo(
+                game,
+                user,
+                game.whiteUsername(),
+                game.blackUsername(),
+                user.username());
     }
 
     private void removeSession(int gameID, Session session) {

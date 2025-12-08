@@ -114,9 +114,8 @@ public class WebSocketHandler {
             sendError(ctx, "error: invalid auth token");
             return;
         }
-        if (game.game().isInCheckmate(ChessGame.TeamColor.WHITE) ||
-                game.game().isInCheckmate(ChessGame.TeamColor.BLACK)) {
-            sendLoadGame(ctx, game);
+        if (resignedGames.getOrDefault(game.gameID(), false)) {
+            sendError(ctx, "error: game is over");
             return;
         }
         WebSocketSessionWrapper wrapper = gameSessions.get(game.gameID()).get(ctx);

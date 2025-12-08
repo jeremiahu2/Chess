@@ -203,25 +203,15 @@ public class WebSocketHandler {
         });
     }
 
-    private void sendError(Session session, String error) {
-        ErrorMessage msg = new ErrorMessage(error);
-        sendMessage(session, msg);
+    private static void sendError(WsContext ctx, String err) {
+        ctx.send(gson.toJson(new ErrorMessage(err)));
     }
 
-    private void sendMessage(Session session, ServerMessage msg) {
-        try {
-            session.getBasicRemote().sendText(gson.toJson(msg));
-        } catch (IOException e) {
-            System.err.println("Failed to send message to session " + session.getId() + ": " + e.getMessage());
-        }
-    }
-
-    private void broadcast(int gameID, ServerMessage msg) {
-        Map<Session, WebSocketSessionWrapper> session = gameSessions.get(gameID);
-        if (session == null) {
-            return;
-        }
-        session.keySet().forEach(s -> sendMessage(s, msg));
+    private static void broadcast(int gameID, ServerMessage msg) {
+        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        if (sessions == null) return;
+        sessions.keySet().forEach(ctx ->
+                ctx.send(gson.toJson(msg)));
     }
 
     private static class WebSocketSessionWrapper {

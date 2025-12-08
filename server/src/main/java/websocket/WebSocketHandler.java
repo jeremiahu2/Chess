@@ -140,62 +140,26 @@ public class WebSocketHandler {
         }
     }
 
-    private void handleLeave(Session session, UserGameCommand cmd) {
-        SessionInfo Linfo = getSessionInfo(session);
-        if (Linfo == null) return;
-        GameData oldGame = Linfo.game();
-        UserData user = Linfo.user();
-        String white = Linfo.white();
-        String black = Linfo.black();
-        String username = Linfo.username();
-        boolean isPlayer = username.equals(white) || username.equals(black);
-        GameData newGame = oldGame;
-        if (username.equals(white)) {
-            newGame = new GameData(oldGame.gameID(), null, black, oldGame.gameName(), oldGame.game());
-        } else if (username.equals(black)) {
-            newGame = new GameData(oldGame.gameID(), white, null, oldGame.gameName(), oldGame.game());
-        }
-        if (isPlayer) {
-            try {
-                dao.updateGame(newGame);
-            } catch (Exception e) {
-                sendError(session, "Failed to update game: " + e.getMessage());
-                return;
-            }
-        }
-        sessionGames.remove(session);
-        sessionUsers.remove(session);
-        removeSession(newGame.gameID(), session);
-        String msg = isPlayer ? username + " left the game" : username + " left (observer)";
-        broadcastNotification(newGame.gameID(), session, msg);
+    private static void handleLeave(WsContext ctx) {
+        SessionInfo info = getSessionInfo(ctx);
+        if (info == null) return;
+        sessionUsers.remove(ctx);
+        sessionGames.remove(ctx);
+        gameSessions.get(info.game.gameID()).remove(ctx);
+        broadcastNotification(info.game.gameID(), ctx,
+                info.username + " left the game");
     }
 
-    private void handleResign(Session session, UserGameCommand cmd) {
-        SessionInfo info = getSessionInfo(session);
+    private static void handleResign(WsContext ctx) {
+        SessionInfo info = getSessionInfo(ctx);
         if (info == null) return;
-        GameData oldGame = info.game();
-        UserData user = info.user();
-        String white = info.white();
-        String black = info.black();
-        String username = info.username();
-        if (!username.equals(white) && !username.equals(black)) {
-            sendError(session, "Only players can resign");
+        if (!info.username.equals(info.white) &&
+                !info.username.equals(info.black)) {
+            sendError(ctx, "error: observers cannot resign");
             return;
         }
-        GameData newGame;
-        if (username.equals(white)) {
-            newGame = new GameData(oldGame.gameID(), null, black, oldGame.gameName(), oldGame.game());
-        } else {
-            newGame = new GameData(oldGame.gameID(), white, null, oldGame.gameName(), oldGame.game());
-        }
-        try {
-            dao.updateGame(newGame);
-        } catch (Exception e) {
-            sendError(session, "Failed to update game: " + e.getMessage());
-            return;
-        }
-        sessionGames.put(session, newGame);
-        broadcastNotification(newGame.gameID(), null, username + " resigned.");
+        broadcastNotification(info.game.gameID(), null,
+                info.username + " resigned");
     }
 
     private record SessionInfo(GameData game, UserData user, String white, String black, String username) {}

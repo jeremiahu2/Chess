@@ -154,13 +154,13 @@ public class WebSocketHandler {
     }
 
     private void handleLeave(Session session, UserGameCommand cmd) {
-        SessionInfo leavinfo = getSessionInfo(session);
-        if (leavinfo == null) return;
-        GameData oldGame = leavinfo.game();
-        UserData user = leavinfo.user();
-        String white = leavinfo.white();
-        String black = leavinfo.black();
-        String username = leavinfo.username();
+        SessionInfo Linfo = getSessionInfo(session);
+        if (Linfo == null) return;
+        GameData oldGame = Linfo.game();
+        UserData user = Linfo.user();
+        String white = Linfo.white();
+        String black = Linfo.black();
+        String username = Linfo.username();
         boolean isPlayer = username.equals(white) || username.equals(black);
         GameData newGame = oldGame;
         if (username.equals(white)) {
@@ -184,13 +184,13 @@ public class WebSocketHandler {
     }
 
     private void handleResign(Session session, UserGameCommand cmd) {
-        SessionInfo resinfo = getSessionInfo(session);
-        if (resinfo == null) return;
-        GameData oldGame = resinfo.game();
-        UserData user = resinfo.user();
-        String white = resinfo.white();
-        String black = resinfo.black();
-        String username = resinfo.username();
+        SessionInfo info = getSessionInfo(session);
+        if (info == null) return;
+        GameData oldGame = info.game();
+        UserData user = info.user();
+        String white = info.white();
+        String black = info.black();
+        String username = info.username();
         if (!username.equals(white) && !username.equals(black)) {
             sendError(session, "Only players can resign");
             return;

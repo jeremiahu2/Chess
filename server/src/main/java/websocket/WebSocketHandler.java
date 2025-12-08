@@ -51,54 +51,50 @@ public class WebSocketHandler {
         });
     }
 
-    private void handleConnect(Session session, UserGameCommand cmd) throws IOException {
-        try {
-            if (cmd == null || cmd.getAuthToken() == null || cmd.getAuthToken().isEmpty()) {
-                sendError(session, "error: missing auth token");
-                return;
-            }
-            var authOpt = dao.getAuth(cmd.getAuthToken());
-            if (authOpt == null || authOpt.isEmpty()) {
-                sendError(session, "error: invalid auth token");
-                return;
-            }
-            String username = authOpt.get().username();
-            var userOpt = dao.getUser(username);
-            if (userOpt == null || userOpt.isEmpty()) {
-                sendError(session, "error: user not found");
-                return;
-            }
-            UserData user = userOpt.get();
-            if (cmd.getGameID() == null) {
-                sendError(session, "error: missing gameID");
-                return;
-            }
-            int gameId = cmd.getGameID();
-            GameData game = gameLookupService.getGame(gameId);
-            if (game == null) {
-                sendError(session, "error: game not found");
-                return;
-            }
-            String role = "OBSERVER";
-            if (username.equals(game.whiteUsername())) {
-                role = "WHITE";
-            } else if (username.equals(game.blackUsername())) {
-                role = "BLACK";
-            }
-            sessionUsers.put(session, user);
-            sessionGames.put(session, game);
-            gameSessions
-                    .computeIfAbsent(gameId, k -> new ConcurrentHashMap<>())
-                    .put(session, new WebSocketSessionWrapper(session, user, role));
-            sendLoadGame(session, game);
-            broadcastNotification(
-                    gameId,
-                    session,
-                    user.username() + " connected as " + (role.equals("OBSERVER") ? "observer" : role.toLowerCase())
-            );
-        } catch (Exception e) {
-            sendError(session, "error: " + e.getMessage());
+    private static void handleConnect(WsContext ctx, UserGameCommand cmd) {
+        if (cmd.getAuthToken() == null) {
+            sendError(ctx, "error: missing auth token");
+            return;
         }
+        String username;
+        try {
+            username = authTokenService.validateToken(cmd.getAuthToken());
+        } catch (Exception e) {
+            sendError(ctx, "error: invalid auth token");
+            return;
+        }
+        UserData user;
+        try {
+            var opt = dao.getUser(username);
+            if (opt.isEmpty()) {
+                sendError(ctx, "error: user not found");
+                return;
+            }
+            user = opt.get();
+        } catch (Exception e) {
+            sendError(ctx, "error: data access failure");
+            return;
+        }
+        if (cmd.getGameID() == null) {
+            sendError(ctx, "error: missing game id");
+            return;
+        }
+        GameData game = gameLookupService.getGame(cmd.getGameID());
+        if (game == null) {
+            sendError(ctx, "error: game not found");
+            return;
+        }
+        String role = "OBSERVER";
+        if (username.equals(game.whiteUsername())) role = "WHITE";
+        else if (username.equals(game.blackUsername())) role = "BLACK";
+        sessionUsers.put(ctx, user);
+        sessionGames.put(ctx, game);
+        gameSessions
+                .computeIfAbsent(game.gameID(), k -> new ConcurrentHashMap<>())
+                .put(ctx, new WebSocketSessionWrapper(ctx, user, role));
+        sendLoadGame(ctx, game);
+        broadcastNotification(game.gameID(), ctx,
+                username + " connected as " + role.toLowerCase());
     }
 
     private void handleMakeMove(Session session, MakeMoveCommand cmd) throws IOException {

@@ -24,17 +24,20 @@ public class WebSocketHandler {
     private static final Map<WsContext, GameData> sessionGames = new ConcurrentHashMap<>();
     private static final DataAccess dao = new DatabaseDataAccess();
     private static final GameLookupService gameLookupService = new GameLookupService(dao);
-    private static final AuthTokenService authTokenService = new AuthTokenService(new dataaccess.AuthTokenDAO());
+    private static final AuthTokenService authTokenService =
+            new AuthTokenService(new dataaccess.AuthTokenDAO());
 
     public static void register(Javalin app) {
         app.ws("/ws", ws -> {
             ws.onMessage(ctx -> {
-                UserGameCommand baseCmd = gson.fromJson(ctx.message(), UserGameCommand.class);
+                UserGameCommand baseCmd =
+                        gson.fromJson(ctx.message(), UserGameCommand.class);
                 try {
                     switch (baseCmd.getCommandType()) {
                         case CONNECT -> handleConnect(ctx, baseCmd);
-                        case MAKE_MOVE -> handleMakeMove(ctx,
-                                gson.fromJson(ctx.message(), MakeMoveCommand.class));
+                        case MAKE_MOVE ->
+                                handleMakeMove(ctx,
+                                        gson.fromJson(ctx.message(), MakeMoveCommand.class));
                         case LEAVE -> handleLeave(ctx);
                         case RESIGN -> handleResign(ctx);
                         default -> sendError(ctx, "error: unknown command");
@@ -52,7 +55,7 @@ public class WebSocketHandler {
     }
 
     private static void handleConnect(WsContext ctx, UserGameCommand cmd) {
-        if (cmd.getAuthToken() == null) {
+        if (cmd.getAuthToken() == null || cmd.getAuthToken().isEmpty()) {
             sendError(ctx, "error: missing auth token");
             return;
         }
@@ -66,7 +69,7 @@ public class WebSocketHandler {
         UserData user;
         try {
             var opt = dao.getUser(username);
-            if (opt.isEmpty()) {
+            if (opt == null || opt.isEmpty()) {
                 sendError(ctx, "error: user not found");
                 return;
             }
@@ -106,7 +109,7 @@ public class WebSocketHandler {
         }
         WebSocketSessionWrapper wrapper =
                 gameSessions.get(game.gameID()).get(ctx);
-        if (wrapper.color.equals("OBSERVER")) {
+        if (wrapper == null || wrapper.color.equals("OBSERVER")) {
             sendError(ctx, "error: observers cannot move");
             return;
         }
@@ -119,25 +122,32 @@ public class WebSocketHandler {
             return;
         }
         ChessMove move = cmd.getMove();
-        if (!game.game().validMoves(move.getStartPosition()).contains(move)) {
+        var validMoves = game.game().validMoves(move.getStartPosition());
+        if (validMoves == null || !validMoves.contains(move)) {
             sendError(ctx, "error: invalid move");
             return;
         }
         try {
             game.game().makeMove(move);
-            dao.updateGame(game);
-            ChessGame.TeamColor opponent =
-                    mover == ChessGame.TeamColor.WHITE
-                            ? ChessGame.TeamColor.BLACK
-                            : ChessGame.TeamColor.WHITE;
-            String msg = user.username() + " made a move: " + move;
-            if (game.game().isInCheck(opponent)) msg += " (check)";
-            if (game.game().isInCheckmate(opponent)) msg += " (checkmate)";
-            broadcastLoadGame(game.gameID(), game);
-            broadcastNotification(game.gameID(), null, msg);
         } catch (Exception e) {
             sendError(ctx, "error: illegal move");
+            return;
         }
+        try {
+            dao.updateGame(game);
+        } catch (Exception e) {
+            sendError(ctx, "error: failed to save game");
+            return;
+        }
+        ChessGame.TeamColor opponent =
+                mover == ChessGame.TeamColor.WHITE
+                        ? ChessGame.TeamColor.BLACK
+                        : ChessGame.TeamColor.WHITE;
+        String msg = user.username() + " made a move: " + move;
+        if (game.game().isInCheck(opponent)) msg += " (check)";
+        if (game.game().isInCheckmate(opponent)) msg += " (checkmate)";
+        broadcastLoadGame(game.gameID(), game);
+        broadcastNotification(game.gameID(), ctx, msg);
     }
 
     private static void handleLeave(WsContext ctx) {
@@ -145,7 +155,9 @@ public class WebSocketHandler {
         if (info == null) return;
         sessionUsers.remove(ctx);
         sessionGames.remove(ctx);
-        gameSessions.get(info.game.gameID()).remove(ctx);
+        Map<WsContext, WebSocketSessionWrapper> sessions =
+                gameSessions.get(info.game.gameID());
+        if (sessions != null) sessions.remove(ctx);
         broadcastNotification(info.game.gameID(), ctx,
                 info.username + " left the game");
     }
@@ -158,7 +170,7 @@ public class WebSocketHandler {
             sendError(ctx, "error: observers cannot resign");
             return;
         }
-        broadcastNotification(info.game.gameID(), null,
+        broadcastNotification(info.game.gameID(), ctx,
                 info.username + " resigned");
     }
 
@@ -193,14 +205,15 @@ public class WebSocketHandler {
         broadcast(gameID, new LoadGameMessage(game));
     }
 
-    private static void broadcastNotification(int gameID, WsContext exclude, String text) {
-        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+    private static void broadcastNotification(
+            int gameID, WsContext exclude, String text) {
+        Map<WsContext, WebSocketSessionWrapper> sessions =
+                gameSessions.get(gameID);
         if (sessions == null) return;
-        sessions.keySet().forEach(ctx -> {
-            if (!ctx.equals(exclude)) {
-                ctx.send(gson.toJson(new NotificationMessage(text)));
-            }
-        });
+        for (WsContext ctx : sessions.keySet()) {
+            if (exclude != null && ctx.equals(exclude)) continue;
+            ctx.send(gson.toJson(new NotificationMessage(text)));
+        }
     }
 
     private static void sendError(WsContext ctx, String err) {
@@ -208,7 +221,8 @@ public class WebSocketHandler {
     }
 
     private static void broadcast(int gameID, ServerMessage msg) {
-        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        Map<WsContext, WebSocketSessionWrapper> sessions =
+                gameSessions.get(gameID);
         if (sessions == null) return;
         sessions.keySet().forEach(ctx ->
                 ctx.send(gson.toJson(msg)));

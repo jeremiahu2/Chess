@@ -178,9 +178,33 @@ public class WebSocketHandler {
         if (info == null) return;
         sessionUsers.remove(ctx);
         sessionGames.remove(ctx);
-        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(info.game.gameID());
-        if (sessions != null) sessions.remove(ctx);
-        broadcastNotification(info.game.gameID(), null, info.username + " left the game");
+        Map<WsContext, WebSocketSessionWrapper> sessions =
+                gameSessions.get(info.game.gameID());
+        if (sessions != null) {
+            sessions.remove(ctx);
+        }
+        GameData game = info.game;
+        if (info.username.equals(game.whiteUsername())) {
+            game = new GameData(
+                    game.gameID(),
+                    null,
+                    game.blackUsername(),
+                    game.gameName(),
+                    game.game()
+            );
+        } else if (info.username.equals(game.blackUsername())) {
+            game = new GameData(
+                    game.gameID(),
+                    game.whiteUsername(),
+                    null,
+                    game.gameName(),
+                    game.game()
+            );
+        }
+        try {
+            dao.updateGame(game);
+        } catch (Exception ignored) {}
+        broadcastNotification(game.gameID(), null, info.username + " left the game");
     }
 
     private static void handleResign(WsContext ctx) {

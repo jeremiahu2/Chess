@@ -20,6 +20,10 @@ public class ServerFacade {
         this.serverUrl = serverUrl;
     }
 
+    public String getAuthToken() {
+        return authToken;
+    }
+
     public RegisterResult register(RegisterRequest request) throws Exception {
         RegisterResult result =
                 makeRequest("/user", "POST", request, RegisterResult.class, null);

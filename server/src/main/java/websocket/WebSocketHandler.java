@@ -18,23 +18,23 @@ import chess.ChessMove;
 
 public class WebSocketHandler {
 
-    private static final Gson gson = new Gson();
-    private static final Map<Integer, Map<WsContext, WebSocketSessionWrapper>> gameSessions = new ConcurrentHashMap<>();
-    private static final Map<WsContext, UserData> sessionUsers = new ConcurrentHashMap<>();
-    private static final Map<WsContext, GameData> sessionGames = new ConcurrentHashMap<>();
-    private static final DataAccess dao = new DatabaseDataAccess();
-    private static final GameLookupService gameLookupService = new GameLookupService(dao);
-    private static final AuthTokenService authTokenService = new AuthTokenService(new dataaccess.AuthTokenDAO());
-    private static final Map<Integer, Boolean> resignedGames = new ConcurrentHashMap<>();
+    private static final Gson GSON = new Gson();
+    private static final Map<Integer, Map<WsContext, WebSocketSessionWrapper>> GAME_SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<WsContext, UserData> SESSION_USERS = new ConcurrentHashMap<>();
+    private static final Map<WsContext, GameData> SESSION_GAMES = new ConcurrentHashMap<>();
+    private static final DataAccess DAO = new DatabaseDataAccess();
+    private static final GameLookupService GAME_LOOKUP_SERVICE = new GameLookupService(DAO);
+    private static final AuthTokenService AUTH_TOKEN_SERVICE = new AuthTokenService(new dataaccess.AuthTokenDAO());
+    private static final Map<Integer, Boolean> RESIGNED_GAMES = new ConcurrentHashMap<>();
 
     public static void register(Javalin app) {
         app.ws("/ws", ws -> {
             ws.onMessage(ctx -> {
-                UserGameCommand baseCmd = gson.fromJson(ctx.message(), UserGameCommand.class);
+                UserGameCommand baseCmd = GSON.fromJson(ctx.message(), UserGameCommand.class);
                 try {
                     switch (baseCmd.getCommandType()) {
                         case CONNECT -> handleConnect(ctx, baseCmd);
-                        case MAKE_MOVE -> handleMakeMove(ctx, gson.fromJson(ctx.message(), MakeMoveCommand.class));
+                        case MAKE_MOVE -> handleMakeMove(ctx, GSON.fromJson(ctx.message(), MakeMoveCommand.class));
                         case LEAVE -> handleLeave(ctx);
                         case RESIGN -> handleResign(ctx);
                         default -> sendError(ctx, "error: unknown command");
@@ -44,9 +44,9 @@ public class WebSocketHandler {
                 }
             });
             ws.onClose(ctx -> {
-                sessionUsers.remove(ctx);
-                sessionGames.remove(ctx);
-                gameSessions.values().forEach(map -> map.remove(ctx));
+                SESSION_USERS.remove(ctx);
+                SESSION_GAMES.remove(ctx);
+                GAME_SESSIONS.values().forEach(map -> map.remove(ctx));
             });
         });
     }
@@ -58,14 +58,14 @@ public class WebSocketHandler {
         }
         String username;
         try {
-            username = authTokenService.validateToken(cmd.getAuthToken());
+            username = AUTH_TOKEN_SERVICE.validateToken(cmd.getAuthToken());
         } catch (Exception e) {
             sendError(ctx, "error: invalid auth token");
             return;
         }
         UserData user;
         try {
-            var opt = dao.getUser(username);
+            var opt = DAO.getUser(username);
             if (opt == null || opt.isEmpty()) {
                 sendError(ctx, "error: user not found");
                 return;
@@ -79,7 +79,7 @@ public class WebSocketHandler {
             sendError(ctx, "error: missing game id");
             return;
         }
-        GameData game = gameLookupService.getGame(cmd.getGameID());
+        GameData game = GAME_LOOKUP_SERVICE.getGame(cmd.getGameID());
         if (game == null) {
             sendError(ctx, "error: game not found");
             return;
@@ -90,9 +90,9 @@ public class WebSocketHandler {
         } else if (username.equals(game.blackUsername())) {
             role = "BLACK";
         }
-        sessionUsers.put(ctx, user);
-        sessionGames.put(ctx, game);
-        gameSessions.computeIfAbsent(game.gameID(), k -> new ConcurrentHashMap<>())
+        SESSION_USERS.put(ctx, user);
+        SESSION_GAMES.put(ctx, game);
+        GAME_SESSIONS.computeIfAbsent(game.gameID(), k -> new ConcurrentHashMap<>())
                 .put(ctx, new WebSocketSessionWrapper(ctx, user, role));
         sendLoadGame(ctx, game);
         broadcastNotification(game.gameID(), ctx, username + " connected as " + role.toLowerCase());
@@ -106,24 +106,24 @@ public class WebSocketHandler {
         }
         String username;
         try {
-            username = authTokenService.validateToken(token);
+            username = AUTH_TOKEN_SERVICE.validateToken(token);
         } catch (Exception e) {
             sendError(ctx, "error: invalid auth token");
             return;
         }
-        UserData user = sessionUsers.get(ctx);
-        GameData sessionGame = sessionGames.get(ctx);
+        UserData user = SESSION_USERS.get(ctx);
+        GameData sessionGame = SESSION_GAMES.get(ctx);
         if (user == null || sessionGame == null || !user.username().equals(username)) {
             sendError(ctx, "error: invalid auth token");
             return;
         }
-        GameData game = gameLookupService.getGame(sessionGame.gameID());
+        GameData game = GAME_LOOKUP_SERVICE.getGame(sessionGame.gameID());
         if (game == null) {
             sendError(ctx, "error: game not found");
             return;
         }
-        sessionGames.put(ctx, game);
-        Map<WsContext, WebSocketSessionWrapper> sessionsForGame = gameSessions.get(game.gameID());
+        SESSION_GAMES.put(ctx, game);
+        Map<WsContext, WebSocketSessionWrapper> sessionsForGame = GAME_SESSIONS.get(game.gameID());
         WebSocketSessionWrapper wrapper = sessionsForGame == null ? null : sessionsForGame.get(ctx);
         if (wrapper == null || wrapper.color.equals("OBSERVER")) {
             sendError(ctx, "error: observers cannot move");
@@ -140,7 +140,7 @@ public class WebSocketHandler {
             sendError(ctx, "error: invalid move");
             return;
         }
-        if (resignedGames.getOrDefault(game.gameID(), false)) {
+        if (RESIGNED_GAMES.getOrDefault(game.gameID(), false)) {
             sendError(ctx, "error: game is over");
             return;
         }
@@ -156,15 +156,15 @@ public class WebSocketHandler {
             return;
         }
         try {
-            dao.updateGame(game);
+            DAO.updateGame(game);
         } catch (Exception e) {
             sendError(ctx, "error: failed to save game");
             return;
         }
-        Map<WsContext, WebSocketSessionWrapper> map = gameSessions.get(game.gameID());
+        Map<WsContext, WebSocketSessionWrapper> map = GAME_SESSIONS.get(game.gameID());
         if (map != null) {
             for (WsContext sctx : map.keySet()) {
-                sessionGames.put(sctx, game);
+                SESSION_GAMES.put(sctx, game);
             }
         }
         String msg = user.username() + " made a move: " + move;
@@ -185,10 +185,10 @@ public class WebSocketHandler {
         if (info == null) {
             return;
         }
-        sessionUsers.remove(ctx);
-        sessionGames.remove(ctx);
+        SESSION_USERS.remove(ctx);
+        SESSION_GAMES.remove(ctx);
         Map<WsContext, WebSocketSessionWrapper> sessions =
-                gameSessions.get(info.game.gameID());
+                GAME_SESSIONS.get(info.game.gameID());
         if (sessions != null) {
             sessions.remove(ctx);
         }
@@ -211,7 +211,7 @@ public class WebSocketHandler {
             );
         }
         try {
-            dao.updateGame(game);
+            DAO.updateGame(game);
         } catch (Exception ignored) {}
         broadcastNotification(game.gameID(), null, info.username + " left the game");
     }
@@ -226,22 +226,22 @@ public class WebSocketHandler {
             return;
         }
         GameData game = info.game;
-        if (resignedGames.getOrDefault(game.gameID(), false)) {
+        if (RESIGNED_GAMES.getOrDefault(game.gameID(), false)) {
             sendError(ctx, "error: game is already over");
             return;
         }
-        resignedGames.put(game.gameID(), true);
+        RESIGNED_GAMES.put(game.gameID(), true);
         broadcastNotification(game.gameID(), null, info.username + " resigned");
         try {
-            dao.updateGame(game);
+            DAO.updateGame(game);
         } catch (Exception ignored) {}
     }
 
     private record SessionInfo(GameData game, UserData user, String white, String black, String username) {}
 
     private static SessionInfo getSessionInfo(WsContext ctx) {
-        GameData game = sessionGames.get(ctx);
-        UserData user = sessionUsers.get(ctx);
+        GameData game = SESSION_GAMES.get(ctx);
+        UserData user = SESSION_USERS.get(ctx);
         if (game == null || user == null) {
             sendError(ctx, "error: invalid session");
             return null;
@@ -250,14 +250,11 @@ public class WebSocketHandler {
     }
 
     private static void sendLoadGame(WsContext ctx, GameData game) {
-        ctx.send(gson.toJson(new LoadGameMessage(game)));
+        ctx.send(GSON.toJson(new LoadGameMessage(game)));
     }
 
-    private static void broadcastLoadGame(int gameID, GameData game) {
-        broadcast(gameID, new LoadGameMessage(game));
-    }
     private static void broadcastLoadGameExcept(int gameID, GameData game, WsContext exclude) {
-        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        Map<WsContext, WebSocketSessionWrapper> sessions = GAME_SESSIONS.get(gameID);
         if (sessions == null) {
             return;
         }
@@ -265,12 +262,12 @@ public class WebSocketHandler {
             if (ctx.equals(exclude)) {
                 continue;
             }
-            ctx.send(gson.toJson(new LoadGameMessage(game)));
+            ctx.send(GSON.toJson(new LoadGameMessage(game)));
         }
     }
 
     private static void broadcastNotification(int gameID, WsContext exclude, String text) {
-        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        Map<WsContext, WebSocketSessionWrapper> sessions = GAME_SESSIONS.get(gameID);
         if (sessions == null) {
             return;
         }
@@ -278,20 +275,20 @@ public class WebSocketHandler {
             if (exclude != null && ctx.equals(exclude)) {
                 continue;
             }
-            ctx.send(gson.toJson(new NotificationMessage(text)));
+            ctx.send(GSON.toJson(new NotificationMessage(text)));
         }
     }
 
     private static void sendError(WsContext ctx, String err) {
-        ctx.send(gson.toJson(new ErrorMessage(err)));
+        ctx.send(GSON.toJson(new ErrorMessage(err)));
     }
 
     private static void broadcast(int gameID, ServerMessage msg) {
-        Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
+        Map<WsContext, WebSocketSessionWrapper> sessions = GAME_SESSIONS.get(gameID);
         if (sessions == null) {
             return;
         }
-        sessions.keySet().forEach(ctx -> ctx.send(gson.toJson(msg)));
+        sessions.keySet().forEach(ctx -> ctx.send(GSON.toJson(msg)));
     }
 
     private static class WebSocketSessionWrapper {

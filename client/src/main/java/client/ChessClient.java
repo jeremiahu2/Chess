@@ -26,17 +26,13 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
 
     public void run() {
         System.out.println("Welcome to CS240 Chess Game! (Phase 5)");
-        System.out.println("Type 'help' for commands.");
         boolean loggedIn = false;
         while (true) {
             try {
-                if (!loggedIn) {
-                    loggedIn = preLoginLoop();
-                } else {
-                    loggedIn = postLoginLoop();
-                }
+                if (!loggedIn) loggedIn = preLoginLoop();
+                else loggedIn = postLoginLoop();
             } catch (Exception e) {
-                System.out.println("Error: " + (e.getMessage() == null ? "An error occured." : e.getMessage()));
+                System.out.println("Error: " + e.getMessage());
             }
         }
     }

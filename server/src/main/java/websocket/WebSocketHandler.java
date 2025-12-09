@@ -283,14 +283,6 @@ public class WebSocketHandler {
         ctx.send(GSON.toJson(new ErrorMessage(err)));
     }
 
-    private static void broadcast(int gameID, ServerMessage msg) {
-        Map<WsContext, WebSocketSessionWrapper> sessions = GAME_SESSIONS.get(gameID);
-        if (sessions == null) {
-            return;
-        }
-        sessions.keySet().forEach(ctx -> ctx.send(GSON.toJson(msg)));
-    }
-
     private static class WebSocketSessionWrapper {
         final WsContext ctx;
         final UserData user;

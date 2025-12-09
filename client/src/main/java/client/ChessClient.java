@@ -3,16 +3,25 @@ package client;
 import java.util.*;
 import model.GameData;
 import service.requests.*;
-import service.results.*;
+import websocket.messages.NotificationMessage;
+import websocket.messages.LoadGameMessage;
+import chess.ChessMove;
+import chess.ChessPosition;
 
-public class ChessClient {
+public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpdateHandler {
+
     private final ServerFacade facade;
+    private final String serverUrl;
     private final Scanner scanner = new Scanner(System.in);
     private final ChessBoardDrawer drawer = new ChessBoardDrawer();
     private final Map<Integer, GameData> lastListed = new HashMap<>();
+    private WebSocketFacade wsFacade;
+    private GameData currentGame;
+    private String currentColor = "OBSERVER";
 
-    public ChessClient(ServerFacade facade) {
+    public ChessClient(ServerFacade facade, String serverUrl) {
         this.facade = facade;
+        this.serverUrl = serverUrl;
     }
 
     public void run() {

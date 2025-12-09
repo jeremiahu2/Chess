@@ -9,7 +9,7 @@ import java.util.Set;
 public class ChessBoardDrawer {
     private Set<ChessPosition> highlightedSquares = new HashSet<>();
     public void setHighlightedSquares(Set<ChessPosition> squares) {
-        highlightedSquares = squares != null ? squares : new HashSet<>();
+        this.highlightedSquares = squares != null ? squares : new HashSet<>();
     }
 
     public void draw(GameData data, boolean whitePerspective) {
@@ -18,7 +18,7 @@ public class ChessBoardDrawer {
             board = new ChessBoard();
             board.resetBoard();
         }
-        render(board, whitePerspective);
+        render(board, whitePerspective, data);
     }
 
     private ChessBoard extractBoard(GameData data) {
@@ -40,11 +40,13 @@ public class ChessBoardDrawer {
         return null;
     }
 
-    private void render(ChessBoard board, boolean whitePerspective) {
+    private void render(ChessBoard board, boolean whitePerspective, GameData data) {
         final String reset = EscapeSequences.RESET_BG_COLOR + EscapeSequences.RESET_TEXT_COLOR;
         final String lightBg = EscapeSequences.SET_BG_COLOR_WHITE;
         final String darkBg = EscapeSequences.SET_BG_COLOR_LIGHT_GREY;
         final String highlightBg = EscapeSequences.SET_BG_COLOR_YELLOW;
+        ChessGame.TeamColor turn = data != null && data.game() != null ? data.game().getTeamTurn() : null;
+        System.out.println("Turn: " + (turn == ChessGame.TeamColor.WHITE ? "White" : "Black"));
         System.out.print("    ");
         if (whitePerspective) {
             for (char f = 'a'; f <= 'h'; f++) System.out.print("  " + f + " ");

@@ -11,7 +11,9 @@ public class AuthTokenService {
     }
 
     public String validateToken(String token) throws DataAccessException {
-        if (token == null || token.isEmpty()) return null;
+        if (token == null || token.isEmpty()) {
+            return null;
+        }
         Optional<AuthData> authOpt = authTokenDAO.getAuth(token);
         return authOpt.map(AuthData::username).orElse(null);
     }

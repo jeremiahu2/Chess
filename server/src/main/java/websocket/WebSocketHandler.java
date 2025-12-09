@@ -85,8 +85,11 @@ public class WebSocketHandler {
             return;
         }
         String role = "OBSERVER";
-        if (username.equals(game.whiteUsername())) role = "WHITE";
-        else if (username.equals(game.blackUsername())) role = "BLACK";
+        if (username.equals(game.whiteUsername())) {
+            role = "WHITE";
+        } else if (username.equals(game.blackUsername())) {
+            role = "BLACK";
+        }
         sessionUsers.put(ctx, user);
         sessionGames.put(ctx, game);
         gameSessions.computeIfAbsent(game.gameID(), k -> new ConcurrentHashMap<>())
@@ -166,8 +169,12 @@ public class WebSocketHandler {
         }
         String msg = user.username() + " made a move: " + move;
         ChessGame.TeamColor opponent = mover == ChessGame.TeamColor.WHITE ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE;
-        if (game.game().isInCheck(opponent)) msg += " (check)";
-        if (game.game().isInCheckmate(opponent)) msg += " (checkmate)";
+        if (game.game().isInCheck(opponent)) {
+            msg += " (check)";
+        }
+        if (game.game().isInCheckmate(opponent)) {
+            msg += " (checkmate)";
+        }
         sendLoadGame(ctx, game);
         broadcastLoadGameExcept(game.gameID(), game, ctx);
         broadcastNotification(game.gameID(), ctx, msg);
@@ -175,7 +182,9 @@ public class WebSocketHandler {
 
     private static void handleLeave(WsContext ctx) {
         SessionInfo info = getSessionInfo(ctx);
-        if (info == null) return;
+        if (info == null) {
+            return;
+        }
         sessionUsers.remove(ctx);
         sessionGames.remove(ctx);
         Map<WsContext, WebSocketSessionWrapper> sessions =
@@ -209,7 +218,9 @@ public class WebSocketHandler {
 
     private static void handleResign(WsContext ctx) {
         SessionInfo info = getSessionInfo(ctx);
-        if (info == null) return;
+        if (info == null) {
+            return;
+        }
         if (!info.username.equals(info.white) && !info.username.equals(info.black)) {
             sendError(ctx, "error: observers cannot resign");
             return;
@@ -247,18 +258,26 @@ public class WebSocketHandler {
     }
     private static void broadcastLoadGameExcept(int gameID, GameData game, WsContext exclude) {
         Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
-        if (sessions == null) return;
+        if (sessions == null) {
+            return;
+        }
         for (WsContext ctx : sessions.keySet()) {
-            if (ctx.equals(exclude)) continue;
+            if (ctx.equals(exclude)) {
+                continue;
+            }
             ctx.send(gson.toJson(new LoadGameMessage(game)));
         }
     }
 
     private static void broadcastNotification(int gameID, WsContext exclude, String text) {
         Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
-        if (sessions == null) return;
+        if (sessions == null) {
+            return;
+        }
         for (WsContext ctx : sessions.keySet()) {
-            if (exclude != null && ctx.equals(exclude)) continue;
+            if (exclude != null && ctx.equals(exclude)) {
+                continue;
+            }
             ctx.send(gson.toJson(new NotificationMessage(text)));
         }
     }
@@ -269,7 +288,9 @@ public class WebSocketHandler {
 
     private static void broadcast(int gameID, ServerMessage msg) {
         Map<WsContext, WebSocketSessionWrapper> sessions = gameSessions.get(gameID);
-        if (sessions == null) return;
+        if (sessions == null) {
+            return;
+        }
         sessions.keySet().forEach(ctx -> ctx.send(gson.toJson(msg)));
     }
 

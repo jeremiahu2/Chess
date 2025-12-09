@@ -109,16 +109,19 @@ public class WebSocketHandler {
             return;
         }
         UserData user = sessionUsers.get(ctx);
-        GameData game = sessionGames.get(ctx);
-        if (user == null || game == null || !user.username().equals(username)) {
+        GameData sessionGame = sessionGames.get(ctx);
+        if (user == null || sessionGame == null || !user.username().equals(username)) {
             sendError(ctx, "error: invalid auth token");
             return;
         }
-        if (resignedGames.getOrDefault(game.gameID(), false)) {
-            sendError(ctx, "error: game is over");
+        GameData game = gameLookupService.getGame(sessionGame.gameID());
+        if (game == null) {
+            sendError(ctx, "error: game not found");
             return;
         }
-        WebSocketSessionWrapper wrapper = gameSessions.get(game.gameID()).get(ctx);
+        sessionGames.put(ctx, game);
+        Map<WsContext, WebSocketSessionWrapper> sessionsForGame = gameSessions.get(game.gameID());
+        WebSocketSessionWrapper wrapper = sessionsForGame == null ? null : sessionsForGame.get(ctx);
         if (wrapper == null || wrapper.color.equals("OBSERVER")) {
             sendError(ctx, "error: observers cannot move");
             return;
@@ -134,6 +137,15 @@ public class WebSocketHandler {
             sendError(ctx, "error: invalid move");
             return;
         }
+        if (resignedGames.getOrDefault(game.gameID(), false)) {
+            sendError(ctx, "error: game is over");
+            return;
+        }
+        if (game.game().isInCheckmate(ChessGame.TeamColor.WHITE) ||
+                game.game().isInCheckmate(ChessGame.TeamColor.BLACK)) {
+            sendLoadGame(ctx, game);
+            return;
+        }
         try {
             game.game().makeMove(move);
         } catch (Exception e) {
@@ -145,6 +157,12 @@ public class WebSocketHandler {
         } catch (Exception e) {
             sendError(ctx, "error: failed to save game");
             return;
+        }
+        Map<WsContext, WebSocketSessionWrapper> map = gameSessions.get(game.gameID());
+        if (map != null) {
+            for (WsContext sctx : map.keySet()) {
+                sessionGames.put(sctx, game);
+            }
         }
         String msg = user.username() + " made a move: " + move;
         ChessGame.TeamColor opponent = mover == ChessGame.TeamColor.WHITE ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE;

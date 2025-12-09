@@ -25,36 +25,41 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     public void run() {
-        System.out.println("Welcome to CS240 Chess Game! (Phase 5)");
+        displayMessageBelowBoard("Welcome to CS240 Chess Game!");
         boolean loggedIn = false;
         while (true) {
             try {
                 if (!loggedIn) loggedIn = preLoginLoop();
                 else loggedIn = postLoginLoop();
             } catch (Exception e) {
-                System.out.println("Error: " + e.getMessage());
+                displayMessageBelowBoard("Error: " + e.getMessage());
             }
         }
     }
 
     private boolean preLoginLoop() {
         System.out.print("\nprelogin> ");
-        String command = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
-        switch (command) {
-            case "help":
-                printPreLoginHelp();
-                break;
-            case "register":
-                doRegister();
-                break;
-            case "login":
-                doLogin();
-                break;
-            case "quit":
-                exit();
-                break;
-            default:
-                System.out.println("Unknown command. Type 'help'.");
+        String cmd = scanner.nextLine().trim().toLowerCase();
+        switch (cmd) {
+            case "register" -> doRegister();
+            case "login" -> doLogin();
+            case "quit" -> exit();
+            default -> displayMessageBelowBoard("register | login | quit");
+        }
+        return isLoggedIn();
+    }
+
+    private boolean postLoginLoop() {
+        System.out.print("\npostlogin> ");
+        String cmd = scanner.nextLine().trim().toLowerCase();
+        switch (cmd) {
+            case "create" -> doCreate();
+            case "list" -> doList();
+            case "play" -> doPlay();
+            case "observe" -> doObserve();
+            case "logout" -> doLogout();
+            case "quit" -> exit();
+            default -> displayMessageBelowBoard("create | list | play | observe | logout | quit");
         }
         return isLoggedIn();
     }

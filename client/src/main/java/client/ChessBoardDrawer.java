@@ -57,29 +57,14 @@ public class ChessBoardDrawer {
 
         if (whitePerspective) {
             for (int rank = 8; rank >= 1; rank--) {
-                System.out.printf(" %d  ", rank);
-                for (int file = 1; file <= 8; file++) {
-                    boolean lightSquare = squareIsLight(rank, file);
-                    ChessPosition pos = new ChessPosition(rank, file);
-                    String bg = highlightedSquares.contains(pos) ? highlightBg : (lightSquare ? lightBg : darkBg);
-                    String cell = cellString(board, rank, file);
-                    System.out.print(bg + cell + reset);
-                }
-                System.out.printf("  %d%n", rank);
+                drawRank(board, rank, 1, 8, true, reset, lightBg, darkBg, highlightBg);
             }
         } else {
             for (int rank = 1; rank <= 8; rank++) {
-                System.out.printf(" %d  ", rank);
-                for (int file = 8; file >= 1; file--) {
-                    boolean lightSquare = squareIsLight(rank, file);
-                    ChessPosition pos = new ChessPosition(rank, file);
-                    String bg = highlightedSquares.contains(pos) ? highlightBg : (lightSquare ? lightBg : darkBg);
-                    String cell = cellString(board, rank, file);
-                    System.out.print(bg + cell + reset);
-                }
-                System.out.printf("  %d%n", rank);
+                drawRank(board, rank, 8, 1, false, reset, lightBg, darkBg, highlightBg);
             }
         }
+
         System.out.print("     ");
         if (whitePerspective) {
             for (char f = 'a'; f <= 'h'; f++) System.out.print("  " + f + " ");
@@ -87,6 +72,21 @@ public class ChessBoardDrawer {
             for (char f = 'h'; f >= 'a'; f--) System.out.print("  " + f + " ");
         }
         System.out.println();
+    }
+
+    private void drawRank(ChessBoard board,int rank,int startFile,int endFile,boolean forward,String reset,String lightBg,String darkBg,String highlightBg){
+        System.out.printf(" %d  ", rank);
+        int file = startFile;
+        while (true) {
+            boolean lightSquare = squareIsLight(rank, file);
+            ChessPosition pos = new ChessPosition(rank, file);
+            String bg = highlightedSquares.contains(pos) ? highlightBg : (lightSquare ? lightBg : darkBg);
+            String cell = cellString(board, rank, file);
+            System.out.print(bg + cell + reset);
+            if (file == endFile) break;
+            file += forward ? 1 : -1;
+        }
+        System.out.printf("  %d%n", rank);
     }
 
     private boolean squareIsLight(int rank, int file) {

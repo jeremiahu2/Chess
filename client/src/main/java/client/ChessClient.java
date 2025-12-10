@@ -159,18 +159,24 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     private void handleMoveLoop() {
+        boolean gameOver = false;
         while (true) {
-            System.out.print("move | resign | leave: ");
+            System.out.print(gameOver ? "leave: " : "move | resign | leave: ");
             String input = scanner.nextLine().trim().toLowerCase();
-            if (input.equals("resign")) {
-                try { wsFacade.resign(); } catch (Exception ignored) {}
-                handleGameEnd(currentColor.equals("WHITE") ? "BLACK" : "WHITE");
-                return;
-            }
             if (input.equals("leave")) {
                 try { wsFacade.leave(); } catch (Exception ignored) {}
                 displayMessageBelowBoard("Left the game");
                 return;
+            }
+            if (gameOver) {
+                displayMessageBelowBoard("Game is over. You can only leave.");
+                continue;
+            }
+            if (input.equals("resign")) {
+                try { wsFacade.resign(); } catch (Exception ignored) {}
+                handleGameEnd(currentColor.equals("WHITE") ? "BLACK" : "WHITE");
+                gameOver = true;
+                continue;
             }
             try {
                 ChessPosition from = parsePosition(input, currentColor);
@@ -194,6 +200,13 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                 }
                 wsFacade.makeMove(move);
                 drawer.setHighlightedSquares(Set.of());
+                if (currentGame.game().isInCheckmate(currentColor.equals("WHITE") ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE)) {
+                    handleGameEnd(currentColor);
+                    gameOver = true;
+                } else if (currentGame.game().isInCheckmate(currentColor.equals("WHITE") ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK)) {
+                    handleGameEnd(currentColor.equals("WHITE") ? "BLACK" : "WHITE");
+                    gameOver = true;
+                }
             } catch (Exception e) {
                 displayMessageBelowBoard("Invalid input. Make sure coordinates are correct.");
                 drawer.setHighlightedSquares(Set.of());

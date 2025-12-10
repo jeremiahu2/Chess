@@ -42,8 +42,8 @@ public class ChessBoardDrawer {
 
     private void render(ChessBoard board, boolean whitePerspective, GameData data) {
         final String reset = EscapeSequences.RESET_BG_COLOR + EscapeSequences.RESET_TEXT_COLOR;
-        final String lightBg = EscapeSequences.SET_BG_COLOR_WHITE;
-        final String darkBg = EscapeSequences.SET_BG_COLOR_LIGHT_GREY;
+        final String lightBg = EscapeSequences.SET_BG_COLOR_RED;
+        final String darkBg = EscapeSequences.SET_BG_COLOR_BLUE;
         final String highlightBg = EscapeSequences.SET_BG_COLOR_YELLOW;
         ChessGame.TeamColor turn = data != null && data.game() != null ? data.game().getTeamTurn() : null;
         System.out.println("Turn: " + (turn == ChessGame.TeamColor.WHITE ? "White" : "Black"));
@@ -102,7 +102,7 @@ public class ChessBoardDrawer {
             if (p == null) return EscapeSequences.EMPTY;
             ChessPiece.PieceType type = p.getPieceType();
             boolean white = p.getTeamColor() == ChessGame.TeamColor.WHITE;
-            String blackPieceColor = EscapeSequences.SET_TEXT_COLOR_DARK_GREY;
+            String blackPieceColor = EscapeSequences.SET_TEXT_COLOR_BLACK;
             return switch (type) {
                 case KING -> white ? EscapeSequences.WHITE_KING : blackPieceColor + EscapeSequences.BLACK_KING;
                 case QUEEN -> white ? EscapeSequences.WHITE_QUEEN : blackPieceColor + EscapeSequences.BLACK_QUEEN;

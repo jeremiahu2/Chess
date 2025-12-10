@@ -17,6 +17,7 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     private WebSocketFacade wsFacade;
     private GameData currentGame;
     private String currentColor = "OBSERVER";
+    private boolean gameOver = false;
 
     public ChessClient(ServerFacade facade, String serverUrl) {
         this.facade = facade;
@@ -133,10 +134,11 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
             if (!color.equals("white") && !color.equals("black")) return;
             currentGame = g;
             currentColor = color.equals("white") ? "WHITE" : "BLACK";
+            gameOver = false;
             facade.joinGame(new JoinGameRequest(currentColor, g.gameID()));
             wsFacade = new WebSocketFacade(serverUrl, this, this);
             wsFacade.connect(facade.getAuthToken(), g.gameID());
-            drawer.draw(currentGame, currentColor.equals("WHITE"));
+            drawBoard();
             handleMoveLoop();
         } catch (Exception e) {
             displayMessageBelowBoard("Play failed");
@@ -149,9 +151,10 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
             GameData g = lastListed.get(idx);
             currentGame = g;
             currentColor = "OBSERVER";
+            gameOver = false;
             wsFacade = new WebSocketFacade(serverUrl, this, this);
             wsFacade.connect(facade.getAuthToken(), g.gameID());
-            drawer.draw(currentGame, true);
+            drawBoard();
             displayMessageBelowBoard("Observing game: " + g.gameName());
         } catch (Exception e) {
             displayMessageBelowBoard("Observe failed");
@@ -159,9 +162,9 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     private void handleMoveLoop() {
-        boolean gameOver = false;
         while (true) {
-            System.out.print(gameOver ? "leave: " : "move | resign | leave: ");
+            if (!gameOver) System.out.print("move | resign | leave: ");
+            else System.out.print("leave: ");
             String input = scanner.nextLine().trim().toLowerCase();
             if (input.equals("leave")) {
                 try { wsFacade.leave(); } catch (Exception ignored) {}
@@ -173,13 +176,15 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                 continue;
             }
             if (input.equals("resign")) {
-                try { wsFacade.resign(); } catch (Exception ignored) {}
-                handleGameEnd(currentColor.equals("WHITE") ? "BLACK" : "WHITE");
-                gameOver = true;
+                try {
+                    wsFacade.resign();
+                    gameOver = true;
+                    handleGameEnd(currentColor.equals("WHITE") ? "BLACK" : "WHITE");
+                } catch (Exception ignored) {}
                 continue;
             }
             try {
-                ChessPosition from = parsePosition(input, currentColor);
+                ChessPosition from = parsePosition(input);
                 if (from == null) throw new IllegalArgumentException();
                 Collection<ChessMove> legal = currentGame.game().validMoves(from);
                 if (legal == null || legal.isEmpty()) {
@@ -187,10 +192,10 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                     continue;
                 }
                 drawer.setHighlightedSquares(movesToPositions(new HashSet<>(legal)));
-                drawer.draw(currentGame, currentColor.equals("WHITE"));
+                drawBoard();
                 System.out.print("destination : ");
                 input = scanner.nextLine().trim().toLowerCase();
-                ChessPosition to = parsePosition(input, currentColor);
+                ChessPosition to = parsePosition(input);
                 if (to == null) throw new IllegalArgumentException();
                 ChessMove move = new ChessMove(from, to, null);
                 if (!legal.contains(move)) {
@@ -200,13 +205,6 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                 }
                 wsFacade.makeMove(move);
                 drawer.setHighlightedSquares(Set.of());
-                if (currentGame.game().isInCheckmate(currentColor.equals("WHITE") ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE)) {
-                    handleGameEnd(currentColor);
-                    gameOver = true;
-                } else if (currentGame.game().isInCheckmate(currentColor.equals("WHITE") ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK)) {
-                    handleGameEnd(currentColor.equals("WHITE") ? "BLACK" : "WHITE");
-                    gameOver = true;
-                }
             } catch (Exception e) {
                 displayMessageBelowBoard("Invalid input. Make sure coordinates are correct.");
                 drawer.setHighlightedSquares(Set.of());
@@ -214,7 +212,7 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         }
     }
 
-    private ChessPosition parsePosition(String input, String color) {
+    private ChessPosition parsePosition(String input) {
         input = input.trim().toLowerCase();
         if (input.length() != 2) return null;
         char file = input.charAt(0);
@@ -231,11 +229,16 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         return pos;
     }
 
+    private void drawBoard() {
+        boolean perspective = currentColor.equals("WHITE") || currentColor.equals("OBSERVER");
+        drawer.draw(currentGame, perspective);
+    }
+
     @Override
     public void notify(NotificationMessage notification) {
         displayMessageBelowBoard(notification.getMessage());
         drawer.setHighlightedSquares(Set.of());
-        if (currentGame != null) drawer.draw(currentGame, currentColor.equals("WHITE"));
+        drawBoard();
     }
 
     @Override
@@ -243,7 +246,7 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         if (msg == null || msg.getGame() == null) return;
         currentGame = msg.getGame();
         drawer.setHighlightedSquares(Set.of());
-        drawer.draw(currentGame, currentColor.equals("WHITE"));
+        drawBoard();
     }
 
     private int askGameNumber() {
@@ -265,6 +268,7 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     private void handleGameEnd(String winnerColor) {
+        gameOver = true;
         if (currentColor.equals("OBSERVER")) displayMessageBelowBoard("Game ended. Winner: " + winnerColor);
         else if (currentColor.equals(winnerColor)) displayMessageBelowBoard("Congratulations! You won!");
         else displayMessageBelowBoard("You lost. Better luck next time!");

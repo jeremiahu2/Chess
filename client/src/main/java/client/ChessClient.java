@@ -25,7 +25,7 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     public void run() {
-        displayMessageBelowBoard("Welcome to CS240 Chess Game!");
+        displayMessageBelowBoard("Welcome to my CS240 Chess Game!");
         boolean loggedIn = false;
         while (true) {
             try {
@@ -64,22 +64,18 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         return isLoggedIn();
     }
 
-    private void printPreLoginHelp() {
-        System.out.println("Prelogin commands: register | login | quit | help");
-    }
-
     private void doRegister() {
         try {
             System.out.print("username: ");
-            String u = scanner.nextLine().trim();
+            String u = scanner.nextLine();
             System.out.print("password: ");
-            String p = scanner.nextLine().trim();
+            String p = scanner.nextLine();
             System.out.print("email: ");
-            String e = scanner.nextLine().trim();
-            RegisterResult res = facade.register(new RegisterRequest(u, p, e));
-            System.out.println("Registered and logged in as " + res.username());
-        } catch (Exception ex) {
-            System.out.println("Registration failed: Username or Password already taken ");
+            String e = scanner.nextLine();
+            facade.register(new RegisterRequest(u, p, e));
+            displayMessageBelowBoard("Registered and logged in");
+        } catch (Exception e) {
+            displayMessageBelowBoard("Registration failed");
         }
     }
 

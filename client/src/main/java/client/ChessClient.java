@@ -202,16 +202,12 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         s = s.toLowerCase().trim();
         if (s.length() != 2)
             throw new IllegalArgumentException("Invalid format. Use e2, h7, etc.");
-        char file = s.charAt(0); // column letter
-        char rank = s.charAt(1); // row number
+        char file = s.charAt(0);
+        char rank = s.charAt(1);
         if (file < 'a' || file > 'h' || rank < '1' || rank > '8')
             throw new IllegalArgumentException("Coordinates out of bounds.");
         int col = file - 'a' + 1;
         int row = rank - '0';
-        if (currentColor.equals("BLACK")) {
-            col = 9 - col;
-            row = 9 - row;
-        }
         return new ChessPosition(row, col);
     }
 

@@ -5,8 +5,7 @@ import model.GameData;
 import service.requests.*;
 import websocket.messages.NotificationMessage;
 import websocket.messages.LoadGameMessage;
-import chess.ChessMove;
-import chess.ChessPosition;
+import chess.*;
 
 public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpdateHandler {
 
@@ -174,7 +173,8 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                 return;
             }
             try {
-                ChessPosition from = parsePosition(input);
+                ChessPosition from = parsePosition(input, currentColor);
+                if (from == null) throw new IllegalArgumentException();
                 Collection<ChessMove> legal = currentGame.game().validMoves(from);
                 if (legal == null || legal.isEmpty()) {
                     displayMessageBelowBoard("No valid moves from this square.");
@@ -184,10 +184,13 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                 drawer.draw(currentGame, currentColor.equals("WHITE"));
                 System.out.print("destination : ");
                 input = scanner.nextLine().trim().toLowerCase();
-                ChessPosition to = parsePosition(input);
+                ChessPosition to = parsePosition(input, currentColor);
+                if (to == null) throw new IllegalArgumentException();
                 ChessMove move = new ChessMove(from, to, null);
                 if (!legal.contains(move)) {
-                    throw new IllegalArgumentException("Move not legal");
+                    displayMessageBelowBoard("Move not legal");
+                    drawer.setHighlightedSquares(Set.of());
+                    continue;
                 }
                 wsFacade.makeMove(move);
                 drawer.setHighlightedSquares(Set.of());
@@ -198,14 +201,12 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         }
     }
 
-    private ChessPosition parsePosition(String s) {
-        s = s.toLowerCase().trim();
-        if (s.length() != 2)
-            throw new IllegalArgumentException("Invalid format. Use e2, h7, etc.");
-        char file = s.charAt(0);
-        char rank = s.charAt(1);
-        if (file < 'a' || file > 'h' || rank < '1' || rank > '8')
-            throw new IllegalArgumentException("Coordinates out of bounds.");
+    private ChessPosition parsePosition(String input, String color) {
+        input = input.trim().toLowerCase();
+        if (input.length() != 2) return null;
+        char file = input.charAt(0);
+        char rank = input.charAt(1);
+        if (file < 'a' || file > 'h' || rank < '1' || rank > '8') return null;
         int col = file - 'a' + 1;
         int row = rank - '0';
         return new ChessPosition(row, col);
@@ -221,8 +222,7 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     public void notify(NotificationMessage notification) {
         displayMessageBelowBoard(notification.getMessage());
         drawer.setHighlightedSquares(Set.of());
-        if (currentGame != null)
-            drawer.draw(currentGame, currentColor.equals("WHITE"));
+        if (currentGame != null) drawer.draw(currentGame, currentColor.equals("WHITE"));
     }
 
     @Override
@@ -239,12 +239,7 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     private boolean isLoggedIn() {
-        try {
-            facade.listGames();
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+        try { facade.listGames(); return true; } catch (Exception e) { return false; }
     }
 
     private void exit() {
@@ -257,12 +252,8 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     private void handleGameEnd(String winnerColor) {
-        if (currentColor.equals("OBSERVER")) {
-            displayMessageBelowBoard("Game ended. Winner: " + winnerColor);
-        } else if (currentColor.equals(winnerColor)) {
-            displayMessageBelowBoard("Congratulations! You won!");
-        } else {
-            displayMessageBelowBoard("You lost. Better luck next time!");
-        }
+        if (currentColor.equals("OBSERVER")) displayMessageBelowBoard("Game ended. Winner: " + winnerColor);
+        else if (currentColor.equals(winnerColor)) displayMessageBelowBoard("Congratulations! You won!");
+        else displayMessageBelowBoard("You lost. Better luck next time!");
     }
 }

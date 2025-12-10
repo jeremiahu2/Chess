@@ -159,24 +159,82 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         }
     }
 
-    private JoinGameRequest makeJoinRequest(String gameIdString, String color) {
-        int gameID;
-        try {
-            gameID = Integer.parseInt(gameIdString);
-        } catch (NumberFormatException e) {
-            throw new RuntimeException("Invalid game id: " + gameIdString);
-        }
-        String playerColor = null;
-        if (color != null) {
-            if (color.equalsIgnoreCase("white")) {
-                playerColor = "WHITE";
-            } else if (color.equalsIgnoreCase("black")) {
-                playerColor = "BLACK";
-            } else {
-                throw new RuntimeException("Invalid color: " + color);
+    private void handleMoveLoop() {
+        while (true) {
+            System.out.print("move | resign | leave: ");
+            String input = scanner.nextLine().trim().toLowerCase();
+            if (input.equals("resign")) {
+                try { wsFacade.resign(); } catch (Exception ignored) {}
+                handleGameEnd(currentColor.equals("WHITE") ? "BLACK" : "WHITE");
+                return;
+            }
+            if (input.equals("leave")) {
+                try { wsFacade.leave(); } catch (Exception ignored) {}
+                displayMessageBelowBoard("Left the game");
+                return;
+            }
+            try {
+                ChessPosition from = parsePosition(input);
+                Collection<ChessMove> legal = currentGame.game().validMoves(from);
+                if (legal == null || legal.isEmpty()) {
+                    displayMessageBelowBoard("No valid moves from this square.");
+                    continue;
+                }
+                drawer.setHighlightedSquares(movesToPositions(new HashSet<>(legal)));
+                drawer.draw(currentGame, currentColor.equals("WHITE"));
+                System.out.print("destination : ");
+                input = scanner.nextLine().trim().toLowerCase();
+                ChessPosition to = parsePosition(input);
+                ChessMove move = new ChessMove(from, to, null);
+                if (!legal.contains(move)) {
+                    throw new IllegalArgumentException("Move not legal");
+                }
+                wsFacade.makeMove(move);
+                drawer.setHighlightedSquares(Set.of());
+            } catch (Exception e) {
+                displayMessageBelowBoard("Invalid input. Make sure coordinates are correct.");
+                drawer.setHighlightedSquares(Set.of());
             }
         }
-        return new JoinGameRequest(playerColor, gameID);
+    }
+
+    private ChessPosition parsePosition(String s) {
+        s = s.toLowerCase().trim();
+        if (s.length() != 2)
+            throw new IllegalArgumentException("Invalid format. Use e2, h7, etc.");
+        char file = s.charAt(0); // column letter
+        char rank = s.charAt(1); // row number
+        if (file < 'a' || file > 'h' || rank < '1' || rank > '8')
+            throw new IllegalArgumentException("Coordinates out of bounds.");
+        int col = file - 'a' + 1;
+        int row = rank - '0';
+        if (currentColor.equals("BLACK")) {
+            col = 9 - col;
+            row = 9 - row;
+        }
+        return new ChessPosition(row, col);
+    }
+
+    private Set<ChessPosition> movesToPositions(Set<ChessMove> moves) {
+        Set<ChessPosition> pos = new HashSet<>();
+        for (ChessMove m : moves) pos.add(m.getEndPosition());
+        return pos;
+    }
+
+    @Override
+    public void notify(NotificationMessage notification) {
+        displayMessageBelowBoard(notification.getMessage());
+        drawer.setHighlightedSquares(Set.of());
+        if (currentGame != null)
+            drawer.draw(currentGame, currentColor.equals("WHITE"));
+    }
+
+    @Override
+    public synchronized void onLoadGame(LoadGameMessage msg) {
+        if (msg == null || msg.getGame() == null) return;
+        currentGame = msg.getGame();
+        drawer.setHighlightedSquares(Set.of());
+        drawer.draw(currentGame, currentColor.equals("WHITE"));
     }
 
     private int askGameNumber() {

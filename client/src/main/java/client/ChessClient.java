@@ -180,20 +180,8 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     private int askGameNumber() {
-        if (lastListed.isEmpty()) {
-            throw new RuntimeException("No games listed. Run 'list' first.");
-        }
-        System.out.print("Enter game number :");
-        String s = scanner.nextLine().trim();
-        try {
-            int n = Integer.parseInt(s);
-            if (!lastListed.containsKey(n)) {
-                throw new RuntimeException("Invalid Number.");
-            }
-            return n;
-        } catch (NumberFormatException e) {
-            throw new RuntimeException("Please enter a valid number.");
-        }
+        System.out.print("Game number: ");
+        return Integer.parseInt(scanner.nextLine());
     }
 
     private boolean isLoggedIn() {
@@ -206,11 +194,21 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     }
 
     private void exit() {
-        System.out.println("Goodbye!");
+        displayMessageBelowBoard("Goodbye");
         System.exit(0);
     }
 
-    private String safe(String s, String fallback) {
-        return (s == null || s.isBlank()) ? fallback : s;
+    private void displayMessageBelowBoard(String msg) {
+        System.out.println("\n>>> " + msg + "\n");
+    }
+
+    private void handleGameEnd(String winnerColor) {
+        if (currentColor.equals("OBSERVER")) {
+            displayMessageBelowBoard("Game ended. Winner: " + winnerColor);
+        } else if (currentColor.equals(winnerColor)) {
+            displayMessageBelowBoard("Congratulations! You won!");
+        } else {
+            displayMessageBelowBoard("You lost. Better luck next time!");
+        }
     }
 }

@@ -82,69 +82,33 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
     private void doLogin() {
         try {
             System.out.print("username: ");
-            String u = scanner.nextLine().trim();
+            String u = scanner.nextLine();
             System.out.print("password: ");
-            String p = scanner.nextLine().trim();
-            LoginResult res = facade.login(new LoginRequest(u, p));
-            System.out.println("Logged in as " + res.username());
-        } catch (Exception ex) {
-            System.out.println("Login failed: Invalid Username or Password.");
+            String p = scanner.nextLine();
+            facade.login(new LoginRequest(u, p));
+            displayMessageBelowBoard("Logged in");
+        } catch (Exception e) {
+            displayMessageBelowBoard("Login failed");
         }
-    }
-
-    private boolean postLoginLoop(){
-        System.out.print("\npostLogin> ");
-        String command = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
-        switch (command) {
-            case "help":
-                printPostLoginHelp();
-                break;
-            case "logout":
-                doLogout();
-                break;
-            case "create":
-                doCreate();
-                break;
-            case "list":
-                doList();
-                break;
-            case "play":
-                doPlay();
-                break;
-            case "observe":
-                doObserve();
-                break;
-            case "quit":
-                exit();
-                break;
-            default:
-                System.out.println("Unknown command. Type 'help'.");
-        }
-        return isLoggedIn();
-    }
-
-    private void printPostLoginHelp() {
-        System.out.println("PostLogin commands: create | list | play | observe | logout | quit | help");
     }
 
     private void doLogout() {
         try {
             facade.logout();
             lastListed.clear();
-            System.out.println("Logged out.");
+            displayMessageBelowBoard("Logged out");
         } catch (Exception e) {
-            System.out.println("Logout failed. type 'help' ");
+            displayMessageBelowBoard("Logout failed");
         }
     }
 
     private void doCreate() {
         try {
             System.out.print("Game name: ");
-            String name = scanner.nextLine().trim();
-            CreateGameResult res = facade.createGame(new CreateGameRequest(name));
-            System.out.println("Created game: " + name);
+            facade.createGame(new CreateGameRequest(scanner.nextLine()));
+            displayMessageBelowBoard("Game created");
         } catch (Exception e) {
-            System.out.println("Create failed, please try again.");
+            displayMessageBelowBoard("Create failed");
         }
     }
 
@@ -152,21 +116,12 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         try {
             GameData[] games = facade.listGames();
             lastListed.clear();
-            if (games == null || games.length == 0) {
-                System.out.println("No games found.");
-                return;
-            }
             for (int i = 0; i < games.length; i++) {
-                GameData g = games[i];
-                int idx = i + 1;
-                lastListed.put(idx, g);
-                String name = g.gameName();
-                String white = g.whiteUsername() == null || g.whiteUsername().isBlank() ? "-" : g.whiteUsername();
-                String black = g.blackUsername() == null || g.blackUsername().isBlank() ? "-" : g.blackUsername();
-                System.out.printf("%d) %s (white: %s, black: %s)%n", idx, safe(name, "Unnamed"), white, black);
+                lastListed.put(i + 1, games[i]);
+                displayMessageBelowBoard((i + 1) + ") " + games[i].gameName());
             }
         } catch (Exception e) {
-            System.out.println("List failed, no games available.");
+            displayMessageBelowBoard("List failed");
         }
     }
 

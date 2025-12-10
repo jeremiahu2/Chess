@@ -129,21 +129,18 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         try {
             int idx = askGameNumber();
             GameData g = lastListed.get(idx);
-            if (g == null) {
-                System.out.println("Invalid selection.");
-                return;
-            }
             System.out.print("Color (white/black): ");
-            String color = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
-            if (!color.equals("white") && !color.equals("black")) {
-                System.out.println("Invalid color.");
-                return;
-            }
-            JoinGameRequest joinReq = makeJoinRequest(String.valueOf(g.gameID()), color);
-            facade.joinGame(joinReq);
-            drawer.draw(g, color.equals("white"));
+            String color = scanner.nextLine().toLowerCase();
+            if (!color.equals("white") && !color.equals("black")) return;
+            currentGame = g;
+            currentColor = color.equals("white") ? "WHITE" : "BLACK";
+            facade.joinGame(new JoinGameRequest(currentColor, g.gameID()));
+            wsFacade = new WebSocketFacade(serverUrl, this, this);
+            wsFacade.connect(facade.getAuthToken(), g.gameID());
+            drawer.draw(currentGame, currentColor.equals("WHITE"));
+            handleMoveLoop();
         } catch (Exception e) {
-            System.out.println("Play failed, type list to see available games.");
+            displayMessageBelowBoard("Play failed");
         }
     }
 
@@ -151,14 +148,14 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         try {
             int idx = askGameNumber();
             GameData g = lastListed.get(idx);
-            if (g == null) {
-                System.out.println("Invalid selection.");
-                return;
-            }
-            drawer.draw(g, true);
-            System.out.println("Displayed the game board (observer mode).");
+            currentGame = g;
+            currentColor = "OBSERVER";
+            wsFacade = new WebSocketFacade(serverUrl, this, this);
+            wsFacade.connect(facade.getAuthToken(), g.gameID());
+            drawer.draw(currentGame, true);
+            displayMessageBelowBoard("Observing game: " + g.gameName());
         } catch (Exception e) {
-            System.out.println("Observe failed, type list to see available games.");
+            displayMessageBelowBoard("Observe failed");
         }
     }
 

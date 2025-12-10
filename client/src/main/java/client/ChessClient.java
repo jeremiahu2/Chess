@@ -30,8 +30,11 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
         boolean loggedIn = false;
         while (true) {
             try {
-                if (!loggedIn) loggedIn = preLoginLoop();
-                else loggedIn = postLoginLoop();
+                if (!loggedIn) {
+                    loggedIn = preLoginLoop();
+                } else {
+                    loggedIn = postLoginLoop();
+                }
             } catch (Exception e) {
                 displayMessageBelowBoard("Error: " + e.getMessage());
             }
@@ -132,7 +135,9 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
             GameData g = lastListed.get(idx);
             System.out.print("Color (white/black): ");
             String color = scanner.nextLine().toLowerCase();
-            if (!color.equals("white") && !color.equals("black")) return;
+            if (!color.equals("white") && !color.equals("black")) {
+                return;
+            }
             currentGame = g;
             currentColor = color.equals("white") ? "WHITE" : "BLACK";
             gameOver = false;
@@ -169,12 +174,17 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
             while (!gameLoaded) {
                 try { Thread.sleep(10); } catch (InterruptedException ignored) {}
             }
-            if (!gameOver) System.out.print("move | resign | leave: ");
-            else System.out.print("leave: ");
+            if (!gameOver) {
+                System.out.print("move | resign | leave: ");
+            } else {
+                System.out.print("leave: ");
+            }
             String input = scanner.nextLine().trim().toLowerCase();
             if (input.equals("leave")) {
                 try {
-                    if (wsFacade != null) wsFacade.leave();
+                    if (wsFacade != null) {
+                        wsFacade.leave();
+                    }
                 } catch (Exception ignored) {}
                 gameLoaded = false;
                 displayMessageBelowBoard("Left the game");
@@ -186,14 +196,18 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
             }
             if (input.equals("resign")) {
                 try {
-                    if (wsFacade != null) wsFacade.resign();
+                    if (wsFacade != null) {
+                        wsFacade.resign();
+                    }
                     gameOver = true;
                 } catch (Exception ignored) {}
                 continue;
             }
             try {
                 ChessPosition from = parsePosition(input);
-                if (from == null) throw new IllegalArgumentException();
+                if (from == null) {
+                    throw new IllegalArgumentException();
+                }
                 if (currentGame == null || currentGame.game() == null) {
                     displayMessageBelowBoard("Waiting for game state from server...");
                     continue;
@@ -208,7 +222,9 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                 System.out.print("destination : ");
                 input = scanner.nextLine().trim().toLowerCase();
                 ChessPosition to = parsePosition(input);
-                if (to == null) throw new IllegalArgumentException();
+                if (to == null) {
+                    throw new IllegalArgumentException();
+                }
                 ChessMove chosenMove = null;
                 for (ChessMove m : legal) {
                     if (m.getStartPosition().equals(from) && m.getEndPosition().equals(to)) {
@@ -222,7 +238,9 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
                     drawBoard();
                     continue;
                 }
-                if (wsFacade != null) wsFacade.makeMove(chosenMove);
+                if (wsFacade != null) {
+                    wsFacade.makeMove(chosenMove);
+                }
                 drawer.setHighlightedSquares(Set.of());
                 drawBoard();
             } catch (Exception e) {
@@ -235,10 +253,14 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
 
     private ChessPosition parsePosition(String input) {
         input = input.trim().toLowerCase();
-        if (input.length() != 2) return null;
+        if (input.length() != 2) {
+            return null;
+        }
         char file = input.charAt(0);
         char rank = input.charAt(1);
-        if (file < 'a' || file > 'h' || rank < '1' || rank > '8') return null;
+        if (file < 'a' || file > 'h' || rank < '1' || rank > '8') {
+            return null;
+        }
         int col = file - 'a' + 1;
         int row = rank - '0';
         return new ChessPosition(row, col);
@@ -246,14 +268,19 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
 
     private Set<ChessPosition> movesToPositions(Set<ChessMove> moves) {
         Set<ChessPosition> pos = new HashSet<>();
-        for (ChessMove m : moves) pos.add(m.getEndPosition());
+        for (ChessMove m : moves) {
+            pos.add(m.getEndPosition());
+        }
         return pos;
     }
 
     private void drawBoard() {
         boolean perspective = currentColor.equals("WHITE") || currentColor.equals("OBSERVER");
-        if (currentGame == null) drawer.draw(null, perspective);
-        else drawer.draw(currentGame, perspective);
+        if (currentGame == null) {
+            drawer.draw(null, perspective);
+        } else {
+            drawer.draw(currentGame, perspective);
+        }
     }
 
     @Override
@@ -271,7 +298,9 @@ public class ChessClient implements NotificationHandler, WebSocketFacade.GameUpd
 
     @Override
     public synchronized void onLoadGame(LoadGameMessage msg) {
-        if (msg == null || msg.getGame() == null) return;
+        if (msg == null || msg.getGame() == null) {
+            return;
+        }
         currentGame = msg.getGame();
         gameLoaded = true;
         drawer.setHighlightedSquares(Set.of());

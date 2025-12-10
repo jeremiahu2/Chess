@@ -22,19 +22,27 @@ public class ChessBoardDrawer {
     }
 
     private ChessBoard extractBoard(GameData data) {
-        if (data == null) return null;
+        if (data == null) {
+            return null;
+        }
         try {
             var game = data.game();
-            if (game == null) return null;
+            if (game == null) {
+                return null;
+            }
             try {
                 var m = game.getClass().getMethod("getBoard");
                 Object res = m.invoke(game);
-                if (res instanceof ChessBoard) return (ChessBoard) res;
+                if (res instanceof ChessBoard) {
+                    return (ChessBoard) res;
+                }
             } catch (NoSuchMethodException ignored) {}
             try {
                 var m = game.getClass().getMethod("board");
                 Object res = m.invoke(game);
-                if (res instanceof ChessBoard) return (ChessBoard) res;
+                if (res instanceof ChessBoard) {
+                    return (ChessBoard) res;
+                }
             } catch (NoSuchMethodException ignored) {}
         } catch (Exception ignored) {}
         return null;
@@ -47,46 +55,39 @@ public class ChessBoardDrawer {
         final String highlightBg = EscapeSequences.SET_BG_COLOR_YELLOW;
         ChessGame.TeamColor turn = data != null && data.game() != null ? data.game().getTeamTurn() : null;
         System.out.println("Turn: " + (turn == ChessGame.TeamColor.WHITE ? "White" : "Black"));
-        System.out.print("    ");
-        if (whitePerspective) {
-            for (char f = 'a'; f <= 'h'; f++) System.out.print("  " + f + " ");
-        } else {
-            for (char f = 'h'; f >= 'a'; f--) System.out.print("  " + f + " ");
-        }
-        System.out.println();
-
-        if (whitePerspective) {
-            for (int rank = 8; rank >= 1; rank--) {
-                drawRank(board, rank, 1, 8, true, reset, lightBg, darkBg, highlightBg);
+        printFiles(whitePerspective);
+        int startRank = whitePerspective ? 8 : 1;
+        int endRank = whitePerspective ? 1 : 8;
+        int rankStep = whitePerspective ? -1 : 1;
+        int startFile = whitePerspective ? 1 : 8;
+        int endFile = whitePerspective ? 8 : 1;
+        int fileStep = whitePerspective ? 1 : -1;
+        for (int rank = startRank; whitePerspective ? rank >= endRank : rank <= endRank; rank += rankStep) {
+            System.out.printf(" %d  ", rank);
+            for (int file = startFile; whitePerspective ? file <= endFile : file >= endFile; file += fileStep) {
+                ChessPosition pos = new ChessPosition(rank, file);
+                boolean lightSquare = squareIsLight(rank, file);
+                String bg = highlightedSquares.contains(pos) ? highlightBg : (lightSquare ? lightBg : darkBg);
+                String cell = cellString(board, rank, file);
+                System.out.print(bg + cell + reset);
             }
-        } else {
-            for (int rank = 1; rank <= 8; rank++) {
-                drawRank(board, rank, 8, 1, false, reset, lightBg, darkBg, highlightBg);
-            }
+            System.out.printf("  %d%n", rank);
         }
-
-        System.out.print("     ");
-        if (whitePerspective) {
-            for (char f = 'a'; f <= 'h'; f++) System.out.print("  " + f + " ");
-        } else {
-            for (char f = 'h'; f >= 'a'; f--) System.out.print("  " + f + " ");
-        }
-        System.out.println();
+        printFiles(whitePerspective);
     }
 
-    private void drawRank(ChessBoard board,int rank,int startFile,int endFile,boolean forward,String reset,String lightBg,String darkBg,String highlightBg){
-        System.out.printf(" %d  ", rank);
-        int file = startFile;
-        while (true) {
-            boolean lightSquare = squareIsLight(rank, file);
-            ChessPosition pos = new ChessPosition(rank, file);
-            String bg = highlightedSquares.contains(pos) ? highlightBg : (lightSquare ? lightBg : darkBg);
-            String cell = cellString(board, rank, file);
-            System.out.print(bg + cell + reset);
-            if (file == endFile) break;
-            file += forward ? 1 : -1;
+    private void printFiles(boolean whitePerspective) {
+        System.out.print("    ");
+        if (whitePerspective) {
+            for (char f = 'a'; f <= 'h'; f++) {
+                System.out.print("  " + f + " ");
+            }
+        } else {
+            for (char f = 'h'; f >= 'a'; f--) {
+                System.out.print("  " + f + " ");
+            }
         }
-        System.out.printf("  %d%n", rank);
+        System.out.println();
     }
 
     private boolean squareIsLight(int rank, int file) {
@@ -99,7 +100,9 @@ public class ChessBoardDrawer {
         try {
             ChessPosition pos = new ChessPosition(rank, file);
             ChessPiece p = board.getPiece(pos);
-            if (p == null) return EscapeSequences.EMPTY;
+            if (p == null) {
+                return EscapeSequences.EMPTY;
+            }
             ChessPiece.PieceType type = p.getPieceType();
             boolean white = p.getTeamColor() == ChessGame.TeamColor.WHITE;
             String blackPieceColor = EscapeSequences.SET_TEXT_COLOR_BLACK;
